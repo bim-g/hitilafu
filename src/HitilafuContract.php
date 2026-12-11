@@ -7,6 +7,8 @@ use Throwable;
 interface HitilafuContract
 {
     public static function register(): HitilafuContract;
+    public static function unregister(): void;
+    public static function isRegistered(): bool;
     public function setTheme(string $theme = 'dark'): HitilafuContract;
     public function setAppName(string $name): HitilafuContract;
     public function setDebug(bool $debug): HitilafuContract;

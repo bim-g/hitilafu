@@ -33,6 +33,9 @@ class Hitilafu implements HitilafuContract
     ];
     /** @var callable[] */
     private array $reporters = [];
+    private bool $registered = false;
+    /** PHP cannot unregister shutdown functions, so remember that ours exists. */
+    private bool $shutdownRegistered = false;
 
     private function __construct()
     {
@@ -61,12 +64,47 @@ class Hitilafu implements HitilafuContract
     {
         $instance = self::getInstance();
 
+        // Registering twice must not stack handlers or shutdown functions.
+        if ($instance->registered) {
+            return $instance;
+        }
+
         set_error_handler([$instance, 'handleError']);
         set_exception_handler([$instance, 'handleException']);
-        register_shutdown_function([$instance, 'handleShutdown']);
+        if (!$instance->shutdownRegistered) {
+            register_shutdown_function([$instance, 'handleShutdown']);
+            $instance->shutdownRegistered = true;
+        }
+        $instance->registered = true;
         $instance->reservedMemory = str_repeat(' ', 64 * 1024);
 
         return $instance;
+    }
+
+    /**
+     * Remove Hitilafu and restore the error and exception handlers that were
+     * active before register() (useful in tests, workers, or to hand over to
+     * a framework's own handler).
+     */
+    public static function unregister(): void
+    {
+        $instance = self::getInstance();
+        if (!$instance->registered) {
+            return;
+        }
+
+        restore_error_handler();
+        restore_exception_handler();
+        $instance->reservedMemory = null;
+        $instance->registered = false;
+    }
+
+    /**
+     * Whether Hitilafu is currently the active handler.
+     */
+    public static function isRegistered(): bool
+    {
+        return self::getInstance()->registered;
     }
 
     /**
@@ -239,6 +277,10 @@ class Hitilafu implements HitilafuContract
      */
     public function handleShutdown()
     {
+        if (!$this->registered) {
+            return;
+        }
+
         // Give the handler some room to work if the script died of memory exhaustion.
         $this->reservedMemory = null;
 
