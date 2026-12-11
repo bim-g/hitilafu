@@ -12,6 +12,9 @@ use Exception;
 
 class Hitilafu implements HitilafuContract
 {
+    /** Longer source lines are shortened on the page (minified files). */
+    private const MAX_LINE_LENGTH = 500;
+
     private static $instance = null;
     private array $errorData;
     private array $customSolutions;
@@ -208,24 +211,63 @@ class Hitilafu implements HitilafuContract
      */
     private function getFileContext($file, $line, $context = 10)
     {
-        if (!file_exists($file)) {
+        if (!is_string($file) || $line < 1 || !is_file($file) || !is_readable($file)) {
             return [];
         }
 
-        $lines = file($file);
-        $start = max(0, $line - $context - 1);
-        $end = min(count($lines), $line + $context);
+        // Read only the lines we need instead of loading the whole file into
+        // memory for every stack frame (generated or vendor files can be huge).
+        $start = max(1, $line - $context);
+        $end = $line + $context;
+        $result = [];
 
-        $context = [];
-        for ($i = $start; $i < $end; $i++) {
-            $context[] = [
-                'number' => $i + 1,
-                'content' => rtrim($lines[$i]),
-                'highlight' => ($i + 1) === $line
-            ];
+        try {
+            $handle = new \SplFileObject($file, 'r');
+            $handle->seek($start - 1);
+            if ($handle->key() !== $start - 1) {
+                // The file is shorter than expected (changed since it was loaded).
+                return [];
+            }
+
+            for ($number = $start; $number <= $end && !$handle->eof(); $number++) {
+                $content = rtrim((string)$handle->current(), "\r\n");
+                if (strlen($content) > self::MAX_LINE_LENGTH) {
+                    $content = $this->truncate($content, self::MAX_LINE_LENGTH);
+                }
+
+                $result[] = [
+                    'number' => $number,
+                    'content' => rtrim($content),
+                    'highlight' => $number === $line
+                ];
+                $handle->next();
+            }
+        } catch (\Throwable $e) {
+            return [];
         }
 
-        return $context;
+        return $result;
+    }
+
+    /**
+     * Shorten a string without cutting a multibyte (UTF-8) character in half.
+     */
+    private function truncate(string $value, int $length): string
+    {
+        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+            return mb_strlen($value, 'UTF-8') > $length
+                ? mb_substr($value, 0, $length, 'UTF-8') . '...'
+                : $value;
+        }
+
+        if (strlen($value) <= $length) {
+            return $value;
+        }
+
+        $cut = substr($value, 0, $length);
+        // Drop a trailing incomplete UTF-8 sequence.
+        $cut = preg_replace('/[\xC0-\xFF][\x80-\xBF]*$/', '', $cut) ?? $cut;
+        return $cut . '...';
     }
 
     /**
@@ -241,11 +283,15 @@ class Hitilafu implements HitilafuContract
             } elseif (is_array($arg)) {
                 $formatted[] = 'Array(' . count($arg) . ')';
             } elseif (is_string($arg)) {
-                $formatted[] = '"' . (strlen($arg) > 50 ? substr($arg, 0, 50) . '...' : $arg) . '"';
+                $formatted[] = '"' . $this->truncate($arg, 50) . '"';
             } elseif (is_bool($arg)) {
                 $formatted[] = $arg ? 'true' : 'false';
             } elseif (is_null($arg)) {
                 $formatted[] = 'null';
+            } elseif (is_float($arg)) {
+                $formatted[] = var_export($arg, true);
+            } elseif (is_resource($arg) || gettype($arg) === 'resource (closed)') {
+                $formatted[] = 'resource(' . get_resource_type($arg) . ')';
             } else {
                 $formatted[] = (string)$arg;
             }
