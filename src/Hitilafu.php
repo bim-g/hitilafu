@@ -18,6 +18,8 @@ class Hitilafu implements HitilafuContract
     private string $theme;
     private string $appName;
     private string $appPath;
+    private bool $handling = false;
+    private ?\Throwable $currentException = null;
 
     private function __construct()
     {
@@ -116,8 +118,23 @@ class Hitilafu implements HitilafuContract
      */
     public function handleException(Exception $exception)
     {
-        $this->errorData = $this->gatherErrorData($exception);
-        $this->render();
+        // An error raised while we are already handling one (e.g. inside the
+        // template) must not re-enter the renderer: fall back to plain text.
+        if ($this->handling) {
+            $this->renderFallback($this->currentException ?? $exception, $exception);
+            exit(1);
+        }
+
+        $this->handling = true;
+        $this->currentException = $exception;
+
+        try {
+            $this->errorData = $this->gatherErrorData($exception);
+            $this->render();
+        } catch (\Throwable $renderError) {
+            $this->renderFallback($exception, $renderError);
+        }
+
         exit(1);
     }
 
@@ -431,12 +448,85 @@ class Hitilafu implements HitilafuContract
      */
     private function render()
     {
+        // Discard any partial output of the application so the error page
+        // is not mixed into half-rendered HTML.
+        $this->clearOutputBuffers();
+
+        // Render into a buffer first: if the template fails half-way, nothing
+        // broken is sent and the plain-text fallback takes over.
+        ob_start();
+        try {
+            include __DIR__ . '/ErrorTemplate.php';
+            $html = ob_get_clean();
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            throw $e;
+        }
+
         // Set appropriate headers
         if (!headers_sent()) {
             http_response_code(500);
             header('Content-Type: text/html; charset=UTF-8');
         }
 
-        include __DIR__ . '/ErrorTemplate.php';
+        echo $html;
+    }
+
+    /**
+     * Minimal plain-text output used when the error page itself cannot be rendered.
+     */
+    private function renderFallback(\Throwable $original, ?\Throwable $renderError = null): void
+    {
+        $this->clearOutputBuffers();
+
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: text/plain; charset=UTF-8');
+        }
+
+        echo get_class($original) . ': ' . $original->getMessage() . PHP_EOL
+            . 'in ' . $original->getFile() . ':' . $original->getLine() . PHP_EOL . PHP_EOL
+            . $original->getTraceAsString() . PHP_EOL;
+
+        if ($renderError !== null && $renderError !== $original) {
+            echo PHP_EOL . 'Hitilafu could not render the error page: '
+                . get_class($renderError) . ': ' . $renderError->getMessage()
+                . ' in ' . $renderError->getFile() . ':' . $renderError->getLine() . PHP_EOL;
+        }
+    }
+
+    private function clearOutputBuffers(): void
+    {
+        while (ob_get_level() > 0) {
+            if (!@ob_end_clean()) {
+                break;
+            }
+        }
+    }
+
+    /**
+     * Convert any request/session value into a printable string.
+     * @param mixed $value
+     */
+    private function stringifyValue($value): string
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+        if ($value === null || is_bool($value)) {
+            return var_export($value, true);
+        }
+        if (is_scalar($value)) {
+            return (string)$value;
+        }
+        if (is_object($value) && method_exists($value, '__toString')) {
+            return (string)$value;
+        }
+        if (is_object($value) && !($value instanceof \JsonSerializable)) {
+            return get_class($value) . ' object';
+        }
+
+        $json = json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        return $json !== false ? $json : gettype($value);
     }
 }

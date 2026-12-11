@@ -812,7 +812,7 @@
                         <tr>
                             <td class="data-key"><?php echo htmlspecialchars($key); ?></td>
                             <td class="data-value">
-                                <?php echo htmlspecialchars(is_array($value) ? json_encode($value, JSON_PRETTY_PRINT) : $value); ?>
+                                <?php echo htmlspecialchars($this->stringifyValue($value)); ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
