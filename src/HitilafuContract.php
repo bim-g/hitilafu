@@ -17,7 +17,16 @@ interface HitilafuContract
     public function hideKeys(array $keys): HitilafuContract;
     public function addSolution(string $pattern, string $title, string $description, array $links = []): HitilafuContract;
     public function onError(callable $reporter): HitilafuContract;
+    /**
+     * @return bool false to let PHP handle the error itself
+     */
     public function handleError(int $errno, string $errstr, ?string $errfile = null, ?int $errline = null);
+    /**
+     * @return void
+     */
     public function handleException(Throwable $exception);
+    /**
+     * @return void
+     */
     public function handleShutdown();
 }

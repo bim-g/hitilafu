@@ -53,3 +53,22 @@ jobs:
     - name: Run test suite
       if: matrix.php != '8.0'
       run: composer run-script test
+
+  static-analysis:
+    name: PHPStan
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: "8.4"
+        coverage: none
+
+    - name: Install dependencies
+      run: composer update --prefer-dist --no-progress
+
+    - name: Run PHPStan
+      run: composer run-script analyse
