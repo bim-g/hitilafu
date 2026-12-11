@@ -634,9 +634,19 @@ HTML;
      */
     private function render()
     {
-        // Discard any partial output of the application so the error page
+        // Discard any partial output of the application so the error output
         // is not mixed into half-rendered HTML.
         $this->clearOutputBuffers();
+
+        if (PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg') {
+            $this->renderText();
+            return;
+        }
+
+        if ($this->wantsJson()) {
+            $this->renderJson();
+            return;
+        }
 
         // Render into a buffer first: if the template fails half-way, nothing
         // broken is sent and the plain-text fallback takes over.
@@ -714,5 +724,91 @@ HTML;
 
         $json = json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
         return $json !== false ? $json : gettype($value);
+    }
+
+    /**
+     * Whether the client asked for JSON (API calls, fetch/XHR requests).
+     */
+    private function wantsJson(): bool
+    {
+        $accept = strtolower($_SERVER['HTTP_ACCEPT'] ?? '');
+        $requestedWith = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');
+
+        return $requestedWith === 'xmlhttprequest'
+            || strpos($accept, 'application/json') !== false
+            || strpos($accept, '+json') !== false;
+    }
+
+    /**
+     * Compact stack trace (no source context) for text and JSON output.
+     */
+    private function compactTrace(): array
+    {
+        $frames = [];
+        foreach ($this->errorData['trace'] as $frame) {
+            $frames[] = [
+                'file' => $frame['file'],
+                'line' => $frame['line'],
+                'function' => $frame['class'] . $frame['type'] . $frame['function'],
+            ];
+        }
+        return $frames;
+    }
+
+    /**
+     * JSON error response for API / AJAX requests.
+     */
+    private function renderJson(): void
+    {
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=UTF-8');
+        }
+
+        echo json_encode([
+            'error' => [
+                'type' => $this->errorData['type'],
+                'message' => $this->errorData['message'],
+                'code' => $this->errorData['code'],
+                'file' => $this->errorData['file'],
+                'line' => $this->errorData['line'],
+                'trace' => $this->compactTrace(),
+                'solutions' => array_map(static function (array $solution) {
+                    return ['title' => $solution['title'], 'description' => $solution['description']];
+                }, $this->errorData['solutions']),
+            ],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    /**
+     * Plain-text report for the command line.
+     */
+    private function renderText(): void
+    {
+        $data = $this->errorData;
+        $out = PHP_EOL . ' ' . $data['type'] . PHP_EOL
+            . ' ' . $data['message'] . PHP_EOL . PHP_EOL
+            . ' at ' . $data['file'] . ':' . $data['line'] . PHP_EOL;
+
+        foreach ($data['context'] as $line) {
+            $out .= ($line['highlight'] ? ' > ' : '   ')
+                . str_pad((string)$line['number'], 5, ' ', STR_PAD_LEFT) . ' | ' . $line['content'] . PHP_EOL;
+        }
+
+        $out .= PHP_EOL . ' Stack trace:' . PHP_EOL;
+        foreach ($this->compactTrace() as $index => $frame) {
+            $location = $frame['file'] . ($frame['line'] ? ':' . $frame['line'] : '');
+            $out .= sprintf('  #%d %s %s', $index, $location, $frame['function']) . PHP_EOL;
+        }
+
+        foreach ($data['solutions'] as $solution) {
+            $out .= PHP_EOL . ' Solution: ' . $solution['title'] . PHP_EOL . '   ' . $solution['description'] . PHP_EOL;
+        }
+
+        if (defined('STDERR')) {
+            fwrite(STDERR, $out . PHP_EOL);
+        } else {
+            echo $out . PHP_EOL;
+        }
     }
 }

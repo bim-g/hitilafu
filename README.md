@@ -10,6 +10,7 @@ A developer-friendly error page renderer inspired by Laravel Ignition, but stand
 * Request and environment information
 * Responsive design
 * Syntax-highlighted code blocks
+* Plain-text report in the CLI and JSON responses for API/AJAX requests (`Accept: application/json` or `X-Requested-With: XMLHttpRequest`)
 
 ## Installation
 
