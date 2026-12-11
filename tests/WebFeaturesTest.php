@@ -184,6 +184,44 @@ final class WebFeaturesTest extends TestCase
         self::assertStringNotContainsString('RuntimeException', $response['body']);
     }
 
+    public function testStatusCodeInJson(): void
+    {
+        $response = $this->request('status_code', ['Accept' => 'application/json']);
+
+        self::assertSame(404, $response['status']);
+        $json = json_decode($response['body'], true);
+        self::assertSame(404, $json['error']['status']);
+        self::assertSame('page not found', $json['error']['message']);
+    }
+
+    public function testProductionPageUsesStatusCode(): void
+    {
+        $response = $this->request('production_status');
+
+        self::assertSame(404, $response['status']);
+        self::assertStringContainsString('<h1>404</h1>', $response['body']);
+        self::assertStringContainsString('could not be found', $response['body']);
+        self::assertStringNotContainsString('SECRET_MISSING_PAGE_DETAIL', $response['body']);
+        self::assertStringNotContainsString('MissingPageForTest', $response['body']);
+    }
+
+    public function testProductionJsonForApiRequests(): void
+    {
+        $response = $this->request('production', ['Accept' => 'application/json']);
+
+        self::assertSame(500, $response['status']);
+        self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
+        self::assertSame(['error' => ['status' => 500, 'message' => 'Server Error']], json_decode($response['body'], true));
+    }
+
+    public function testProductionJsonUsesStatusCode(): void
+    {
+        $response = $this->request('production_status', ['Sec-Fetch-Dest' => 'empty']);
+
+        self::assertSame(404, $response['status']);
+        self::assertSame(['error' => ['status' => 404, 'message' => 'Not Found']], json_decode($response['body'], true));
+    }
+
     public function testSensitiveValuesAreMasked(): void
     {
         $response = $this->request(
