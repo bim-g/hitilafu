@@ -105,8 +105,15 @@ class Hitilafu implements HitilafuContract
      */
     public function handleError(int $errno, string $errstr, ?string $errfile = null, ?int $errline = null)
     {
-        $exception = new ErrorException($errstr, 0, $errno, $errfile, $errline);
-        $this->handleException($exception);
+        // Respect error_reporting() and the @ operator: let PHP handle
+        // errors that are not part of the current reporting level.
+        if (!(error_reporting() & $errno)) {
+            return false;
+        }
+
+        // Throw instead of rendering directly so application code can still
+        // catch the error; uncaught ones reach handleException().
+        throw new ErrorException($errstr, 0, $errno, $errfile, $errline);
     }
 
     /**
