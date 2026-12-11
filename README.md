@@ -49,6 +49,17 @@ are masked in GET, POST, cookies, session and headers. Add your own keys with `h
 Hitilafu::register()->hideKeys(['ssn', 'iban']);
 ```
 
+## Reporting / logging
+
+Register reporters that receive every handled error before the page is rendered (log it, send it to an error tracker, …). Any PSR-3 logger works:
+
+```php
+Hitilafu::register()
+    ->onError(fn (\Throwable $e) => $logger->error($e->getMessage(), ['exception' => $e]));
+```
+
+A reporter that throws never prevents the error page from being shown.
+
 ## Custom Solutions
 
 Add custom solutions for specific error patterns:
