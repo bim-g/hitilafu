@@ -106,6 +106,9 @@ final class WebFeaturesTest extends TestCase
         self::assertStringContainsString('<title>RuntimeException - Web Fixture', $response['body']);
         self::assertStringContainsString('web &lt;b&gt;failure&lt;/b&gt;', $response['body']);
         self::assertStringNotContainsString('web <b>failure</b>', $response['body']);
+        self::assertStringContainsString('<link rel="icon" type="image/svg+xml"', $response['body'], 'The page has the Hitilafu icon.');
+        self::assertStringContainsString('class="brand-logo"', $response['body'], 'The page shows the Hitilafu logo.');
+        self::assertStringContainsString('<span class="brand-app">Web Fixture</span>', $response['body'], 'The app name is shown next to the logo.');
     }
 
     public function testJsonForApiRequests(): void

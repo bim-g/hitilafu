@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlspecialchars($this->errorData['type']); ?> - <?php echo htmlspecialchars($this->appName); ?>
     </title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f2328'/%3E%3Cpath d='M21 12 V52 M21 30 C25 22 43 21 43 32 V39' fill='none' stroke='%23ffffff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='43' cy='50.5' r='5' fill='%23ff4d55'/%3E%3C/svg%3E">
     <style>
     * {
         margin: 0;
@@ -167,11 +168,51 @@
         border-bottom-style: solid;
     }
 
+    .page-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        color: var(--text-primary);
+        font-size: 17px;
+        font-weight: 700;
+    }
+
+    .brand-logo {
+        width: 28px;
+        height: 28px;
+        flex: none;
+    }
+
+    .brand-logo circle {
+        fill: var(--error-red);
+    }
+
+    .brand-app {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text-secondary);
+        font-weight: 500;
+    }
+
+    .brand-app::before {
+        content: "/";
+        margin-right: 8px;
+        color: var(--text-muted);
+    }
+
     .theme-toggle {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 1000;
+        flex: none;
+        font-family: inherit;
         background: var(--bg-secondary);
         border: 1px solid var(--border-color);
         border-radius: 8px;
@@ -661,15 +702,28 @@
 </head>
 
 <body class="<?php echo $this->theme; ?>-theme">
-    <div class="theme-toggle" onclick="toggleTheme()">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <path
-                d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0zm0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13zm8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5zM3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8zm10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0zm-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0zm9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707zM4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708z" />
-        </svg>
-        <span>Theme</span>
-    </div>
 
     <div class="error-container">
+        <div class="page-bar">
+            <div class="brand">
+                <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                    <path d="M20 10 V54 M20 30 C24 22 44 20 44 32 V40" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="44" cy="52" r="5" />
+                </svg>
+                <span class="brand-name">Hitilafu</span>
+                <?php if ($this->appName !== 'Hitilafu'): ?>
+                <span class="brand-app"><?php echo htmlspecialchars($this->appName); ?></span>
+                <?php endif; ?>
+            </div>
+            <button type="button" class="theme-toggle" onclick="toggleTheme()">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                    <path
+                        d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0zm0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13zm8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5zM3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8zm10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0zm-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0zm9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707zM4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708z" />
+                </svg>
+                <span>Theme</span>
+            </button>
+        </div>
+
         <div class="error-header">
             <div class="error-header-content">
                 <div class="error-type">
