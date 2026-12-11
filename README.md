@@ -2,6 +2,8 @@
 
 A developer-friendly error page renderer inspired by Laravel Ignition, but standalone with no dependencies.
 
+**[Documentation](https://bim-g.github.io/hitilafu/documentation.html)** · **[Live demo](https://bim-g.github.io/hitilafu/demo.html)**
+
 ## Features
 
 * Beautiful, modern error pages with dark/light theme

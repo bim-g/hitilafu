@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hitilafu: a clear, safe error page for PHP</title>
+    <meta name="description" content="Hitilafu replaces PHP's blank screens and one-line fatal errors with a page that shows what broke, where, and what to try next. No dependencies, safe in production.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&amp;family=JetBrains+Mono:wght@400;700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&amp;display=swap">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="wordmark" href="./"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M20 10 V54 M20 30 C24 22 44 20 44 32 V40" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="52" r="5" fill="#cf222e"/></svg>hitilafu</a>
+            <nav class="site-nav" aria-label="Main">
+                <a href="documentation.html">Documentation</a>
+                <a href="demo.html">Live demo</a>
+                <a href="https://github.com/bim-g/hitilafu">GitHub</a>
+            </nav>
+            <span class="version">v0.1.0</span>
+        </div>
+    </header>
+
+    <main id="main">
+        <section class="hero" aria-labelledby="title">
+            <h1 id="title" class="hero__word">hitilafu<svg class="squiggle" viewBox="0 0 600 20" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M2 11 q 7 -9 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0 t 14 0"/></svg></h1>
+            <p class="hero__meaning">Swahili for <em>error</em>.</p>
+            <p class="hero__lede">A clear error page for PHP 8. It shows what broke, where, and what to try next, and stays quiet in production.</p>
+
+            <div class="install">
+                <div class="command">
+                    <code id="install-command">composer require wepesi/hitilafu</code>
+                    <button class="copy-button" type="button" data-copy="#install-command">Copy</button>
+                </div>
+                <a class="install__docs" href="documentation.html">Read the documentation</a>
+            </div>
+        </section>
+
+        <section class="demo" aria-labelledby="demo-title">
+            <h2 id="demo-title" class="visually-hidden">Live demo</h2>
+            <figure class="browser">
+                <div class="browser__bar">
+                    <span class="browser__status" aria-label="HTTP status 500">500</span>
+                    <span class="browser__url">duka.test/checkout/confirm?order=A-1042</span>
+                </div>
+                <iframe src="demo.html" title="Hitilafu error page for a failed payment in a demo shop" loading="lazy"></iframe>
+            </figure>
+            <figcaption>
+                This is the real page Hitilafu rendered when this site was built: a demo shop whose payment
+                gateway timed out. Try the tabs, the theme switch and the stack frames, or
+                <a href="demo.html">open it on its own</a>.
+            </figcaption>
+        </section>
+
+        <section class="section section--wash" aria-labelledby="shows-title">
+            <h2 id="shows-title">What the page shows</h2>
+            <p class="section__intro">Everything you would otherwise piece together from logs, on one page.</p>
+            <dl class="parts">
+                <div>
+                    <dt>The failing line</dt>
+                    <dd>The source around the error, with the line that failed highlighted, followed by every frame of the stack trace with its own code.</dd>
+                </div>
+                <div>
+                    <dt>The real cause</dt>
+                    <dd>Wrapped exceptions are unwrapped into a "Caused by" chain, so the root cause is never hidden behind a generic message.</dd>
+                </div>
+                <div>
+                    <dt>What to try next</dt>
+                    <dd>Suggestions for common failures such as a missing file, class or database, plus your own suggestions for your own code.</dd>
+                </div>
+                <div>
+                    <dt>The request and server</dt>
+                    <dd>Query string, form data, cookies, session, headers and PHP settings, with passwords and tokens masked.</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="section" aria-labelledby="start-title">
+            <h2 id="start-title">Set it up</h2>
+            <p class="section__intro">Hitilafu has no dependencies and needs PHP 8.0 or later.</p>
+            <ol class="steps">
+                <li>
+                    <div>
+                        <h3>Install it with Composer</h3>
+<pre class="code"><code>composer require wepesi/hitilafu</code></pre>
+                    </div>
+                </li>
+                <li>
+                    <div>
+                        <h3>Register it as early as possible</h3>
+                        <p>Put this at the top of your front controller, right after the Composer autoloader.</p>
+<pre class="code"><code>&lt;?php
+require __DIR__ . '/vendor/autoload.php';
+
+use Wepesi\Hitilafu\Hitilafu;
+
+<mark>Hitilafu::register()-&gt;setAppName('My shop');</mark></code></pre>
+                    </div>
+                </li>
+                <li>
+                    <div>
+                        <h3>Hide the details in production</h3>
+                        <p>Visitors then get a plain "500" page, with no code, paths or request data.</p>
+<pre class="code"><code>Hitilafu::register()
+    -&gt;setAppName('My shop')
+<mark>    -&gt;setDebug(getenv('APP_ENV') !== 'production');</mark></code></pre>
+                    </div>
+                </li>
+            </ol>
+        </section>
+
+        <section class="section section--wash" aria-labelledby="also-title">
+            <h2 id="also-title">It also</h2>
+            <ul class="also">
+                <li><strong>Speaks JSON to APIs.</strong> Requests that ask for JSON get a JSON error instead of HTML.</li>
+                <li><strong>Prints text in the terminal.</strong> Command-line scripts get a readable report on standard error.</li>
+                <li><strong>Logs errors for you.</strong> Hand every error to a PSR-3 logger or an error tracker with <code>onError()</code>.</li>
+                <li><strong>Opens your editor.</strong> File locations link straight to the line in VS Code, PhpStorm and others.</li>
+                <li><strong>Keeps HTTP status codes.</strong> A "not found" exception answers with 404, not 500.</li>
+                <li><strong>Respects your settings.</strong> <code>@</code> and <code>error_reporting()</code> work as usual, and errors stay catchable.</li>
+            </ul>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <p>Hitilafu is open source under the <a href="https://github.com/bim-g/hitilafu/blob/master/LICENSE">Apache License 2.0</a>.</p>
+            <p><a href="https://github.com/bim-g/hitilafu/releases">Release notes</a> &nbsp; <a href="https://github.com/bim-g/hitilafu/issues">Report a problem</a></p>
+        </div>
+    </footer>
+
+    <script src="site.js"></script>
+</body>
+</html>

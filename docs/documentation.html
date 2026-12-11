@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Documentation: Hitilafu</title>
+    <meta name="description" content="How to install, configure and use Hitilafu, the error page for PHP 8: production mode, masking sensitive data, custom solutions, JSON and CLI output, logging and more.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&amp;family=JetBrains+Mono:wght@400;700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&amp;display=swap">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="wordmark" href="./"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M20 10 V54 M20 30 C24 22 44 20 44 32 V40" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="44" cy="52" r="5" fill="#cf222e"/></svg>hitilafu</a>
+            <nav class="site-nav" aria-label="Main">
+                <a href="documentation.html" aria-current="page">Documentation</a>
+                <a href="demo.html">Live demo</a>
+                <a href="https://github.com/bim-g/hitilafu">GitHub</a>
+            </nav>
+            <span class="version">v0.1.0</span>
+        </div>
+    </header>
+
+    <div class="docs">
+        <nav class="toc" aria-label="On this page">
+            <p class="toc__group">Getting started</p>
+            <ol>
+                <li><a href="#requirements">Requirements</a></li>
+                <li><a href="#installation">Installation</a></li>
+                <li><a href="#quick-start">Quick start</a></li>
+            </ol>
+            <p class="toc__group">Configuration</p>
+            <ol>
+                <li><a href="#options">All options</a></li>
+                <li><a href="#production">Production mode</a></li>
+                <li><a href="#sensitive-data">Sensitive data</a></li>
+                <li><a href="#solutions">Solutions</a></li>
+                <li><a href="#editor">Editor links and paths</a></li>
+                <li><a href="#appearance">Name and theme</a></li>
+            </ol>
+            <p class="toc__group">How it behaves</p>
+            <ol>
+                <li><a href="#handled">What is handled</a></li>
+                <li><a href="#warnings">Warnings and @</a></li>
+                <li><a href="#formats">HTML, JSON and text</a></li>
+                <li><a href="#status-codes">HTTP status codes</a></li>
+                <li><a href="#causes">Previous exceptions</a></li>
+                <li><a href="#logging">Logging</a></li>
+                <li><a href="#unregister">Turning it off</a></li>
+            </ol>
+            <p class="toc__group">Limits</p>
+            <ol>
+                <li><a href="#syntax-errors">Syntax errors</a></li>
+                <li><a href="#memory">Running out of memory</a></li>
+            </ol>
+            <p class="toc__group">Project</p>
+            <ol>
+                <li><a href="#upgrading">Upgrading to 0.1.0</a></li>
+                <li><a href="#contributing">Contributing</a></li>
+            </ol>
+        </nav>
+
+        <main id="main" class="article">
+            <h1>Documentation</h1>
+            <p>Hitilafu turns uncaught exceptions and PHP errors into a page that shows the failing code, the stack trace, the request and suggestions for a fix. This page covers everything it can do. To see the result first, open the <a href="demo.html">live demo</a>.</p>
+
+            <section id="requirements" aria-labelledby="requirements-h">
+                <h2 id="requirements-h">Requirements</h2>
+                <ul>
+                    <li>PHP 8.0 or later.</li>
+                    <li>No other packages. <code>mbstring</code> is used when available for safe text shortening, but it is optional.</li>
+                </ul>
+            </section>
+
+            <section id="installation" aria-labelledby="installation-h">
+                <h2 id="installation-h">Installation</h2>
+<pre class="code"><code>composer require wepesi/hitilafu</code></pre>
+            </section>
+
+            <section id="quick-start" aria-labelledby="quick-start-h">
+                <h2 id="quick-start-h">Quick start</h2>
+                <p>Register Hitilafu as early as possible, right after the Composer autoloader, so that errors raised while your application starts are handled too.</p>
+<pre class="code"><code>&lt;?php
+require __DIR__ . '/vendor/autoload.php';
+
+use Wepesi\Hitilafu\Hitilafu;
+
+<mark>Hitilafu::register()</mark>
+    -&gt;setAppName('My shop')
+    -&gt;setDebug(getenv('APP_ENV') !== 'production');</code></pre>
+                <p>Every configuration method returns the handler, so calls can be chained. <code>register()</code> can be called more than once; it only installs the handlers the first time.</p>
+            </section>
+
+            <section id="options" aria-labelledby="options-h">
+                <h2 id="options-h">All options</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th scope="col">Method</th><th scope="col">What it does</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>register()</code></td><td>Installs the error, exception and shutdown handlers and returns the handler.</td></tr>
+                            <tr><td><code>setDebug(bool)</code></td><td>Shows the detailed page when <code>true</code> (the default) and a generic 500 page when <code>false</code>.</td></tr>
+                            <tr><td><code>hideKeys(array)</code></td><td>Adds keys whose values are masked in request, session and header data.</td></tr>
+                            <tr><td><code>addSolution(…)</code></td><td>Adds a suggestion shown when an error message or file path matches a pattern.</td></tr>
+                            <tr><td><code>onError(callable)</code></td><td>Calls your function with every handled error, for logging or error tracking.</td></tr>
+                            <tr><td><code>setEditor(string)</code></td><td>Turns file locations into links that open your editor at the right line.</td></tr>
+                            <tr><td><code>setBasePath(string)</code></td><td>Shows file paths relative to your project folder.</td></tr>
+                            <tr><td><code>setAppName(string)</code></td><td>Shows your application's name in the page title.</td></tr>
+                            <tr><td><code>setTheme(string)</code></td><td>Starts the page in <code>'dark'</code> (the default) or <code>'light'</code> theme.</td></tr>
+                            <tr><td><code>unregister()</code></td><td>Restores the handlers that were active before <code>register()</code>.</td></tr>
+                            <tr><td><code>isRegistered()</code></td><td>Tells whether Hitilafu is currently handling errors.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="production" aria-labelledby="production-h">
+                <h2 id="production-h">Production mode</h2>
+                <div class="note note--danger">
+                    <p>The detailed page shows source code, file paths, request data, the session and server settings. Never show it to visitors of a live site.</p>
+                </div>
+                <p>Turn debug mode off in production. Visitors then see a short "500, something went wrong" page with no technical details, and nothing about the error is collected for display.</p>
+<pre class="code"><code>Hitilafu::register()
+<mark>    -&gt;setDebug(getenv('APP_ENV') !== 'production');</mark></code></pre>
+                <p>Debug mode is on by default so that installing the package shows something useful straight away. Functions registered with <a href="#logging"><code>onError()</code></a> still run in production, so errors are still logged.</p>
+            </section>
+
+            <section id="sensitive-data" aria-labelledby="sensitive-data-h">
+                <h2 id="sensitive-data-h">Sensitive data</h2>
+                <p>Even in debug mode, values that look secret are replaced with <code>********</code> in the query string, form data, cookies, session and headers. A key is masked when its name contains, ignoring case, one of:</p>
+                <p><code>password</code>, <code>passwd</code>, <code>pwd</code>, <code>secret</code>, <code>token</code>, <code>api_key</code>, <code>apikey</code>, <code>api-key</code>, <code>authorization</code>, <code>cookie</code>, <code>phpsessid</code>, <code>csrf</code>, <code>xsrf</code>, <code>credit_card</code>, <code>card_number</code>, <code>cvv</code>, <code>private_key</code>, and the name of the PHP session cookie.</p>
+                <p>Nested arrays are masked too. Add the keys that are sensitive in your application:</p>
+<pre class="code"><code>Hitilafu::register()
+<mark>    -&gt;hideKeys(['ssn', 'iban', 'date_of_birth']);</mark></code></pre>
+            </section>
+
+            <section id="solutions" aria-labelledby="solutions-h">
+                <h2 id="solutions-h">Solutions</h2>
+                <p>The Solutions tab suggests what to try next. Hitilafu recognises these common failures on its own:</p>
+                <ul>
+                    <li>File not found</li>
+                    <li>Database connection failed</li>
+                    <li>Undefined variable</li>
+                    <li>Undefined function</li>
+                    <li>Class not found</li>
+                    <li>Syntax error</li>
+                    <li>Memory limit exceeded</li>
+                    <li>Permission denied</li>
+                    <li>Maximum execution time exceeded</li>
+                </ul>
+
+                <h3>Adding your own</h3>
+                <p>Add suggestions for failures that are specific to your application. A suggestion is shown when its pattern is found in the error message or in the path of the file where the error happened.</p>
+<pre class="code"><code>Hitilafu::register()
+    -&gt;addSolution(
+<mark>        'payment gateway',</mark>
+        'Check the payment gateway settings',
+        'Make sure PAYMENT_GATEWAY_URL points to the right environment.',
+        [
+            ['text' =&gt; 'Gateway status page', 'url' =&gt; 'https://status.example.com'],
+        ]
+    );</code></pre>
+                <p>A pattern is plain text, matched without regard to case, so <code>'app/models'</code> or <code>'Composer\Autoload'</code> work as written. For more control, pass a complete regular expression with delimiters, such as <code>'#app/(models|controllers)/#i'</code>. An invalid regular expression is ignored.</p>
+            </section>
+
+            <section id="editor" aria-labelledby="editor-h">
+                <h2 id="editor-h">Editor links and paths</h2>
+                <p>Make every file location on the page a link that opens the file at the failing line, and shorten paths by showing them relative to your project:</p>
+<pre class="code"><code>Hitilafu::register()
+<mark>    -&gt;setEditor('vscode')</mark>
+    -&gt;setBasePath(__DIR__);</code></pre>
+                <p>Built-in editors: <code>vscode</code>, <code>cursor</code>, <code>phpstorm</code>, <code>idea</code>, <code>sublime</code> and <code>atom</code>. For another editor, give a URL with <code>%file</code> and <code>%line</code> placeholders, for example <code>'myeditor://open?file=%file&amp;line=%line'</code>. Links only appear for files that exist on the machine rendering the page.</p>
+            </section>
+
+            <section id="appearance" aria-labelledby="appearance-h">
+                <h2 id="appearance-h">Name and theme</h2>
+<pre class="code"><code>Hitilafu::register()
+    -&gt;setAppName('My shop')
+<mark>    -&gt;setTheme('light');</mark></code></pre>
+                <p>The page starts in the dark theme. Whoever is reading it can switch themes with the button in the corner, and the choice is remembered in their browser.</p>
+            </section>
+
+            <section id="handled" aria-labelledby="handled-h">
+                <h2 id="handled-h">What is handled</h2>
+                <ul>
+                    <li><strong>Uncaught exceptions</strong>, including PHP's own <code>Error</code> types such as <code>TypeError</code>, <code>DivisionByZeroError</code>, calls to undefined functions and missing classes.</li>
+                    <li><strong>Warnings, notices and deprecations</strong>, which are turned into an <code>ErrorException</code> (see the next section).</li>
+                    <li><strong>Fatal errors</strong>, such as running out of memory or time, caught when the script shuts down.</li>
+                    <li><strong>Syntax errors in included files</strong>. Syntax errors in the file that registers Hitilafu cannot be caught; see <a href="#syntax-errors">Syntax errors</a>.</li>
+                </ul>
+            </section>
+
+            <section id="warnings" aria-labelledby="warnings-h">
+                <h2 id="warnings-h">Warnings and the @ operator</h2>
+                <p>A warning, notice or deprecation is thrown as an <code>ErrorException</code>. Your code can catch it like any other exception; if nothing catches it, the error page is shown.</p>
+<pre class="code"><code>try {
+    $config = file_get_contents('/etc/shop/config.json');
+<mark>} catch (ErrorException $e) {</mark>
+    $config = '{}';
+}</code></pre>
+                <p>Errors silenced with <code>@</code> and error types left out of <code>error_reporting()</code> are ignored, exactly as PHP would.</p>
+            </section>
+
+            <section id="formats" aria-labelledby="formats-h">
+                <h2 id="formats-h">HTML, JSON and text</h2>
+                <p>Hitilafu picks the format that suits whoever made the request.</p>
+                <ul>
+                    <li><strong>Browsers</strong> get the HTML page.</li>
+                    <li><strong>API and JavaScript requests</strong> get JSON: requests whose <code>Accept</code> header asks for JSON, or that send <code>X-Requested-With: XMLHttpRequest</code>.</li>
+                    <li><strong>Command-line scripts</strong> get a plain-text report on standard error, with the code around the failing line and the stack trace.</li>
+                </ul>
+                <p>A JSON response looks like this (shortened):</p>
+<pre class="code"><code>{
+    "error": {
+<mark>        "type": "RuntimeException",</mark>
+        "message": "Payment gateway timeout while charging order A-1042",
+        "code": 504,
+        "file": "/var/www/shop/src/PaymentGateway.php",
+        "line": 37,
+        "trace": [
+            { "file": "/var/www/shop/src/PaymentGateway.php", "line": 37, "function": "{main}" }
+        ],
+        "solutions": [
+            { "title": "Check the payment gateway settings", "description": "…" }
+        ]
+    }
+}</code></pre>
+                <p>See the complete <a href="demo.json">JSON response of the live demo</a>.</p>
+            </section>
+
+            <section id="status-codes" aria-labelledby="status-codes-h">
+                <h2 id="status-codes-h">HTTP status codes</h2>
+                <p>Errors are answered with status 500. An exception can choose its own status by providing a <code>getStatusCode()</code> method that returns a code between 400 and 599, as HTTP exceptions in most frameworks already do:</p>
+<pre class="code"><code>class NotFound extends RuntimeException
+{
+<mark>    public function getStatusCode(): int</mark>
+    {
+        return 404;
+    }
+}</code></pre>
+                <p>In version 0.1.0 this status is used for the detailed HTML page. JSON responses and the production page still answer with 500.</p>
+            </section>
+
+            <section id="causes" aria-labelledby="causes-h">
+                <h2 id="causes-h">Previous exceptions</h2>
+                <p>When an exception wraps another one, the page lists each of them under the main error as "Caused by", from the closest cause down to the root cause, so the real reason for the failure stays visible.</p>
+<pre class="code"><code>try {
+    $this-&gt;send($request);
+} catch (TimeoutException $e) {
+<mark>    throw new RuntimeException('Payment gateway timeout', 504, $e);</mark>
+}</code></pre>
+            </section>
+
+            <section id="logging" aria-labelledby="logging-h">
+                <h2 id="logging-h">Logging and error trackers</h2>
+                <p>Hand every handled error to your logger or error tracker. Your function receives the exception before the page is shown, in debug and production mode alike.</p>
+<pre class="code"><code>Hitilafu::register()
+<mark>    -&gt;onError(fn (Throwable $e) =&gt; $logger-&gt;error($e-&gt;getMessage(), ['exception' =&gt; $e]));</mark></code></pre>
+                <p>Any PSR-3 logger works this way. You can register several functions; if one of them throws, its failure is written to PHP's error log and the page is still shown.</p>
+            </section>
+
+            <section id="unregister" aria-labelledby="unregister-h">
+                <h2 id="unregister-h">Turning it off</h2>
+                <p>Give control back to the error and exception handlers that were active before Hitilafu, for example in tests, long-running workers, or before handing over to a framework's own handler:</p>
+<pre class="code"><code><mark>Hitilafu::unregister();</mark>
+
+Hitilafu::isRegistered(); // false</code></pre>
+            </section>
+
+            <section id="syntax-errors" aria-labelledby="syntax-errors-h">
+                <h2 id="syntax-errors-h">Syntax errors</h2>
+                <p>PHP reads a whole file before running any of it. A syntax error in the file that calls <code>register()</code> stops PHP before Hitilafu exists, so it cannot be shown.</p>
+<pre class="code"><code>&lt;?php
+Hitilafu::register();
+
+<mark>echo "missing semicolon"</mark> // never reaches Hitilafu</code></pre>
+                <p>Syntax errors in files loaded afterwards with <code>include</code> or <code>require</code> are shown, which covers almost all of an application's code:</p>
+<pre class="code"><code>&lt;?php
+Hitilafu::register();
+
+<mark>require __DIR__ . '/src/broken.php';</mark> // shown on the error page</code></pre>
+            </section>
+
+            <section id="memory" aria-labelledby="memory-h">
+                <h2 id="memory-h">Running out of memory</h2>
+                <p>When a script exceeds <code>memory_limit</code>, Hitilafu frees a small block it set aside when it was registered and raises the limit slightly so the page can still be built.</p>
+                <div class="note">
+                    <p>Some PHP builds, seen with PHP 8.0 and 8.1 on CI servers, stop immediately after running out of memory without running any shutdown code. On those, no library can show a page and PHP's own message is all that appears.</p>
+                </div>
+            </section>
+
+            <section id="upgrading" aria-labelledby="upgrading-h">
+                <h2 id="upgrading-h">Upgrading to 0.1.0</h2>
+                <ul>
+                    <li><strong>Turn off debug mode in production</strong> with <code>setDebug(false)</code>, as described in <a href="#production">Production mode</a>.</li>
+                    <li><strong>Warnings can now be caught.</strong> A <code>catch (Exception $e)</code> around code that triggers a warning now catches it as an <code>ErrorException</code>, where previously the page appeared at once.</li>
+                    <li><strong>Solution patterns are plain text.</strong> If you relied on regular-expression syntax in <code>addSolution()</code>, wrap the pattern in delimiters, such as <code>'#…#i'</code>.</li>
+                    <li><strong>The command line gets text</strong> instead of HTML, written to standard error.</li>
+                    <li><strong>The <code>HitilafuContract</code> interface has new methods.</strong> This only matters if you implement it yourself.</li>
+                </ul>
+                <p>The full list of changes is in the <a href="https://github.com/bim-g/hitilafu/releases/tag/0.1.0">0.1.0 release notes</a>.</p>
+            </section>
+
+            <section id="contributing" aria-labelledby="contributing-h">
+                <h2 id="contributing-h">Contributing</h2>
+                <p>Report problems and suggest features in the <a href="https://github.com/bim-g/hitilafu/issues">issue tracker</a>. To work on the code:</p>
+<pre class="code"><code>git clone https://github.com/bim-g/hitilafu.git
+cd hitilafu
+composer install
+<mark>composer test</mark></code></pre>
+                <p>The tests need PHP 8.1 or later. To preview this website, run <code>bash docs/build.sh</code> and serve the <code>_site</code> folder, for example with <code>php -S 127.0.0.1:8000 -t _site</code>.</p>
+            </section>
+        </main>
+    </div>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <p>Hitilafu is open source under the <a href="https://github.com/bim-g/hitilafu/blob/master/LICENSE">Apache License 2.0</a>.</p>
+            <p><a href="https://github.com/bim-g/hitilafu/releases">Release notes</a> &nbsp; <a href="https://github.com/bim-g/hitilafu/issues">Report a problem</a></p>
+        </div>
+    </footer>
+
+    <script src="site.js"></script>
+</body>
+</html>

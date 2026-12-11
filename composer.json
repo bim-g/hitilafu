@@ -1,7 +1,7 @@
 {
     "name": "wepesi/hitilafu",
     "description": "A beautiful error page for PHP applications.",
-    "homepage": "https://github.com/bim-g/hitilafu",
+    "homepage": "https://bim-g.github.io/hitilafu/",
     "type": "library",
     "license": "Apache-2.0",
     "keywords" : ["error handling", "beautiful error page", "php errors", "debugging"],
