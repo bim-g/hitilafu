@@ -136,7 +136,7 @@ The handler provides intelligent solutions for common errors:
 
 ## License
 
-Apache2.0 License
+[Apache License 2.0](LICENSE)
 
 ## Development
 
