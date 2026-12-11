@@ -158,6 +158,10 @@ The handler provides intelligent solutions for common errors:
 * Syntax errors
 * Execution time exceeded
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
 ## License
 
 [Apache License 2.0](LICENSE)
