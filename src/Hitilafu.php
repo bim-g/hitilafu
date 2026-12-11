@@ -33,6 +33,11 @@ class Hitilafu implements HitilafuContract
     ];
     private ?string $editor = null;
     private ?string $basePath = null;
+    /** @var callable[] */
+    private array $reporters = [];
+    private bool $registered = false;
+    /** PHP cannot unregister shutdown functions, so remember that ours exists. */
+    private bool $shutdownRegistered = false;
 
     private function __construct()
     {
@@ -61,12 +66,47 @@ class Hitilafu implements HitilafuContract
     {
         $instance = self::getInstance();
 
+        // Registering twice must not stack handlers or shutdown functions.
+        if ($instance->registered) {
+            return $instance;
+        }
+
         set_error_handler([$instance, 'handleError']);
         set_exception_handler([$instance, 'handleException']);
-        register_shutdown_function([$instance, 'handleShutdown']);
+        if (!$instance->shutdownRegistered) {
+            register_shutdown_function([$instance, 'handleShutdown']);
+            $instance->shutdownRegistered = true;
+        }
+        $instance->registered = true;
         $instance->reservedMemory = str_repeat(' ', 64 * 1024);
 
         return $instance;
+    }
+
+    /**
+     * Remove Hitilafu and restore the error and exception handlers that were
+     * active before register() (useful in tests, workers, or to hand over to
+     * a framework's own handler).
+     */
+    public static function unregister(): void
+    {
+        $instance = self::getInstance();
+        if (!$instance->registered) {
+            return;
+        }
+
+        restore_error_handler();
+        restore_exception_handler();
+        $instance->reservedMemory = null;
+        $instance->registered = false;
+    }
+
+    /**
+     * Whether Hitilafu is currently the active handler.
+     */
+    public static function isRegistered(): bool
+    {
+        return self::getInstance()->registered;
     }
 
     /**
@@ -206,6 +246,32 @@ class Hitilafu implements HitilafuContract
     }
 
     /**
+     * Register a reporter called with every handled error before the page is
+     * rendered: log it, send it to Sentry/Slack, etc. Works with any PSR-3 logger:
+     *
+     *     ->onError(fn (\Throwable $e) => $logger->error($e->getMessage(), ['exception' => $e]))
+     *
+     * A reporter that throws never prevents the error page from being shown.
+     * @param callable(\Throwable): void $reporter
+     */
+    public function onError(callable $reporter): HitilafuContract
+    {
+        $this->reporters[] = $reporter;
+        return $this;
+    }
+
+    private function report(\Throwable $exception): void
+    {
+        foreach ($this->reporters as $reporter) {
+            try {
+                $reporter($exception);
+            } catch (\Throwable $reporterError) {
+                error_log('Hitilafu reporter failed: ' . $reporterError->getMessage());
+            }
+        }
+    }
+
+    /**
      * Handle regular PHP errors
      * @param int $errno
      * @param string $errstr
@@ -233,20 +299,28 @@ class Hitilafu implements HitilafuContract
      */
     public function handleException(Throwable $exception)
     {
-        if (!$this->debug) {
-            $this->renderProductionPage();
-            exit(1);
-        }
-
         // An error raised while we are already handling one (e.g. inside the
-        // template) must not re-enter the renderer: fall back to plain text.
+        // template or a reporter) must not re-enter the renderer.
         if ($this->handling) {
-            $this->renderFallback($this->currentException ?? $exception, $exception);
+            if ($this->debug) {
+                $this->renderFallback($this->currentException ?? $exception, $exception);
+            } else {
+                $this->renderProductionPage();
+            }
             exit(1);
         }
 
         $this->handling = true;
         $this->currentException = $exception;
+
+        // Report once, before rendering and in production too
+        // (reporter failures are swallowed).
+        $this->report($exception);
+
+        if (!$this->debug) {
+            $this->renderProductionPage();
+            exit(1);
+        }
 
         try {
             $this->errorData = $this->gatherErrorData($exception);
@@ -270,6 +344,10 @@ class Hitilafu implements HitilafuContract
      */
     public function handleShutdown()
     {
+        if (!$this->registered) {
+            return;
+        }
+
         // Give the handler some room to work if the script died of memory exhaustion.
         $this->reservedMemory = null;
 

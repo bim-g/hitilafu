@@ -59,6 +59,17 @@ Hitilafu::register()
     ->setBasePath(__DIR__);
 ```
 
+## Reporting / logging
+
+Register reporters that receive every handled error before the page is rendered (log it, send it to an error tracker, …). Any PSR-3 logger works:
+
+```php
+Hitilafu::register()
+    ->onError(fn (\Throwable $e) => $logger->error($e->getMessage(), ['exception' => $e]));
+```
+
+A reporter that throws never prevents the error page from being shown.
+
 ## Custom Solutions
 
 Add custom solutions for specific error patterns:
