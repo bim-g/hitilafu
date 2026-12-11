@@ -14,7 +14,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 Hitilafu::register()
     ->setAppName('My Awesome App')
-    // ->setTheme('dark') // default is 'light'
+    // ->setTheme('light') // default is 'dark'
     // Add custom solutions for specific errors
     ->addSolution(
         'mysqli_connect',

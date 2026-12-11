@@ -15,12 +15,11 @@ class Hitilafu implements HitilafuContract
     /** Longer source lines are shortened on the page (minified files). */
     private const MAX_LINE_LENGTH = 500;
 
-    private static $instance = null;
-    private array $errorData;
-    private array $customSolutions;
-    private string $theme;
-    private string $appName;
-    private string $appPath;
+    private static ?Hitilafu $instance = null;
+    private array $errorData = [];
+    private array $customSolutions = [];
+    private string $theme = 'dark';
+    private string $appName = 'Hitilafu';
     private bool $handling = false;
     private ?\Throwable $currentException = null;
     /** Memory released on shutdown so the page can be rendered after "Allowed memory size exhausted". */
@@ -34,17 +33,12 @@ class Hitilafu implements HitilafuContract
 
     private function __construct()
     {
-        $this->appPath = dirname(__FILE__);
-        $this->errorData = [];
-        $this->customSolutions = [];
-        $this->theme = 'dark';
-        $this->appName = 'Hitilafu';
     }
 
     /**
      * Get singleton instance
      */
-    public static function getInstance()
+    public static function getInstance(): Hitilafu
     {
         if (self::$instance === null) {
             self::$instance = new self();
@@ -242,7 +236,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Gather all error data
      */
-    private function gatherErrorData($exception)
+    private function gatherErrorData(\Throwable $exception): array
     {
         return [
             'type' => get_class($exception),
@@ -263,7 +257,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Collect the chain of previous exceptions (the root cause is last).
      */
-    private function getPreviousChain($exception): array
+    private function getPreviousChain(\Throwable $exception): array
     {
         $chain = [];
         $seen = [];
@@ -287,7 +281,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Parse stack trace
      */
-    private function parseStackTrace($exception)
+    private function parseStackTrace(\Throwable $exception): array
     {
         $trace = $exception->getTrace();
         $parsedTrace = [];
@@ -323,7 +317,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Get file context around error line
      */
-    private function getFileContext($file, $line, $context = 10)
+    private function getFileContext(string $file, int $line, int $context = 10): array
     {
         if (!is_string($file) || $line < 1 || !is_file($file) || !is_readable($file)) {
             return [];
@@ -387,7 +381,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Format function arguments
      */
-    private function formatArgs($args)
+    private function formatArgs(array $args): string
     {
         $formatted = [];
 
@@ -417,7 +411,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Get request data
      */
-    private function getRequestData()
+    private function getRequestData(): array
     {
         return [
             'method' => $_SERVER['REQUEST_METHOD'] ?? 'CLI',
@@ -462,7 +456,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Get current URL
      */
-    private function getCurrentUrl()
+    private function getCurrentUrl(): string
     {
         if (php_sapi_name() === 'cli') {
             return 'CLI: ' . implode(' ', $_SERVER['argv'] ?? []);
@@ -478,7 +472,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Get HTTP headers
      */
-    private function getHeaders()
+    private function getHeaders(): array
     {
         $headers = [];
 
@@ -499,7 +493,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Get environment data
      */
-    private function getEnvironmentData()
+    private function getEnvironmentData(): array
     {
         return [
             'php_version' => PHP_VERSION,
@@ -517,7 +511,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Get solution suggestions
      */
-    private function getSolutions($exception)
+    private function getSolutions(\Throwable $exception): array
     {
         $solutions = [];
         $message = $exception->getMessage();
@@ -576,7 +570,7 @@ class Hitilafu implements HitilafuContract
      * the active error handler.
      * @return int|false
      */
-    private function silentPregMatch(string $pattern, string $subject)
+    private function silentPregMatch(string $pattern, string $subject): int|false
     {
         set_error_handler(static function () {
             return true;
@@ -589,77 +583,99 @@ class Hitilafu implements HitilafuContract
     }
 
     /**
+     * Built-in solutions: each entry matches when ALL of its keyword groups
+     * are found in the lower-cased message (a group matches if ANY of its
+     * keywords is present).
+     */
+    private const BUILT_IN_SOLUTIONS = [
+        [
+            'match' => [['no such file', 'failed to open stream', 'file not found']],
+            'title' => 'File Not Found',
+            'description' => 'The file you\'re trying to access doesn\'t exist. Check the file path and ensure the file exists in the expected location. Verify file permissions and that the path is correct.',
+            'link' => ['PHP File System Functions', 'https://www.php.net/manual/en/ref.filesystem.php'],
+        ],
+        [
+            'match' => [['connection'], ['database', 'mysql', 'pgsql']],
+            'title' => 'Database Connection Failed',
+            'description' => 'Unable to connect to the database. Check your database credentials, ensure the database server is running, and verify that the host and port are correct. Also check firewall settings.',
+            'link' => ['PDO Documentation', 'https://www.php.net/manual/en/book.pdo.php'],
+        ],
+        [
+            'match' => [['undefined variable']],
+            'title' => 'Undefined Variable',
+            'description' => 'You\'re trying to use a variable that hasn\'t been defined yet. Initialize the variable before using it, or check for typos in the variable name.',
+            'link' => ['PHP Variables', 'https://www.php.net/manual/en/language.variables.php'],
+        ],
+        [
+            'match' => [['undefined function']],
+            'title' => 'Undefined Function',
+            'description' => 'The function you\'re calling doesn\'t exist. Check for typos, ensure the function is defined before calling it, or verify that the required extension is loaded.',
+            'link' => ['PHP Functions', 'https://www.php.net/manual/en/language.functions.php'],
+        ],
+        [
+            'match' => [['class'], ['not found']],
+            'title' => 'Class Not Found',
+            'description' => 'The class you\'re trying to use doesn\'t exist or isn\'t loaded. Check the class name for typos, ensure the file containing the class is included, or verify your autoloader configuration.',
+            'link' => ['PHP Autoloading', 'https://www.php.net/manual/en/language.oop5.autoload.php'],
+        ],
+        [
+            'match' => [['syntax error', 'parse error']],
+            'title' => 'Syntax Error',
+            'description' => 'There\'s a syntax error in your code. Check for missing semicolons, unmatched brackets, quotes, or parentheses. Review the code around the error line carefully.',
+            'link' => ['PHP Syntax', 'https://www.php.net/manual/en/language.basic-syntax.php'],
+        ],
+        [
+            'match' => [['memory'], ['exhausted']],
+            'title' => 'Memory Limit Exceeded',
+            'description' => 'Your script has exceeded the memory limit. Increase the memory_limit in php.ini, optimize your code to use less memory, or process data in smaller chunks.',
+            'link' => ['Memory Management', 'https://www.php.net/manual/en/ini.core.php#ini.memory-limit'],
+        ],
+        [
+            'match' => [['permission denied']],
+            'title' => 'Permission Denied',
+            'description' => 'The file or directory doesn\'t have the correct permissions. Check file permissions using chmod/chown, ensure the web server user has access, and verify directory ownership.',
+            'link' => ['File Permissions', 'https://www.php.net/manual/en/function.chmod.php'],
+        ],
+        [
+            'match' => [['maximum execution time']],
+            'title' => 'Execution Time Exceeded',
+            'description' => 'Your script took too long to execute. Increase max_execution_time in php.ini, optimize slow operations, or use set_time_limit() for long-running tasks.',
+            'link' => ['Execution Time', 'https://www.php.net/manual/en/function.set-time-limit.php'],
+        ],
+    ];
+
+    /**
      * Get built-in solution suggestions
      */
-    private function getBuiltInSolutions($exception)
+    private function getBuiltInSolutions(\Throwable $exception): array
     {
-        $customSolutions = [];
         $message = strtolower($exception->getMessage());
+        $solutions = [];
 
-        // File not found errors
-        if (
-            strpos($message, 'no such file') !== false ||
-            strpos($message, 'failed to open stream') !== false ||
-            strpos($message, 'file not found') !== false
-        ) {
-            $customSolutions[] = $this->setSolutions('File Not Found', 'The file you\'re trying to access doesn\'t exist. Check the file path and ensure the file exists in the expected location. Verify file permissions and that the path is correct.', 'PHP File System Functions', 'https://www.php.net/manual/en/ref.filesystem.php');
+        foreach (self::BUILT_IN_SOLUTIONS as $solution) {
+            foreach ($solution['match'] as $anyOf) {
+                $found = false;
+                foreach ($anyOf as $keyword) {
+                    if (strpos($message, $keyword) !== false) {
+                        $found = true;
+                        break;
+                    }
+                }
+                if (!$found) {
+                    continue 2;
+                }
+            }
+
+            $solutions[] = [
+                'title' => $solution['title'],
+                'description' => $solution['description'],
+                'links' => [
+                    ['text' => $solution['link'][0], 'url' => $solution['link'][1]]
+                ]
+            ];
         }
 
-        // Database connection errors
-        if (
-            strpos($message, 'connection') !== false &&
-            (strpos($message, 'database') !== false || strpos($message, 'mysql') !== false || strpos($message, 'pgsql') !== false)
-        ) {
-            $customSolutions[] = $this->setSolutions('Database Connection Failed', 'Unable to connect to the database. Check your database credentials, ensure the database server is running, and verify that the host and port are correct. Also check firewall settings.', 'PDO Documentation', 'https://www.php.net/manual/en/book.pdo.php');
-        }
-
-        // Undefined variable
-        if (strpos($message, 'undefined variable') !== false) {
-            $customSolutions[] = $this->setSolutions('Undefined Variable', 'You\'re trying to use a variable that hasn\'t been defined yet. Initialize the variable before using it, or check for typos in the variable name.', 'PHP Variables', 'https://www.php.net/manual/en/language.variables.php');
-        }
-
-        // Undefined function
-        if (strpos($message, 'undefined function') !== false || strpos($message, 'call to undefined function') !== false) {
-            $customSolutions[] = $this->setSolutions('Undefined Function', 'The function you\'re calling doesn\'t exist. Check for typos, ensure the function is defined before calling it, or verify that the required extension is loaded.', 'PHP Functions', 'https://www.php.net/manual/en/language.functions.php');
-        }
-
-        // Class not found
-        if (strpos($message, 'class') !== false && strpos($message, 'not found') !== false) {
-            $customSolutions[] = $this->setSolutions('Class Not Found', 'The class you\'re trying to use doesn\'t exist or isn\'t loaded. Check the class name for typos, ensure the file containing the class is included, or verify your autoloader configuration.', 'PHP Autoloading', 'https://www.php.net/manual/en/language.oop5.autoload.php');
-        }
-
-        // Syntax errors
-        if (strpos($message, 'syntax error') !== false || strpos($message, 'parse error') !== false) {
-            $customSolutions[] = $this->setSolutions('Syntax Error', 'There\'s a syntax error in your code. Check for missing semicolons, unmatched brackets, quotes, or parentheses. Review the code around the error line carefully.', 'PHP Syntax', 'https://www.php.net/manual/en/language.basic-syntax.php');
-        }
-
-        // Memory exhausted
-        if (strpos($message, 'memory') !== false && strpos($message, 'exhausted') !== false) {
-            $customSolutions[] = $this->setSolutions('Memory Limit Exceeded', 'Your script has exceeded the memory limit. Increase the memory_limit in php.ini, optimize your code to use less memory, or process data in smaller chunks.', 'Memory Management', 'https://www.php.net/manual/en/ini.core.php#ini.memory-limit');
-        }
-
-        // Permission denied
-        if (strpos($message, 'permission denied') !== false) {
-            $customSolutions[] = $this->setSolutions('Permission Denied', 'The file or directory doesn\'t have the correct permissions. Check file permissions using chmod/chown, ensure the web server user has access, and verify directory ownership.', 'File Permissions', 'https://www.php.net/manual/en/function.chmod.php');
-        }
-
-        // Maximum execution time
-        if (strpos($message, 'maximum execution time') !== false) {
-            $customSolutions[] = $this->setSolutions('Execution Time Exceeded', 'Your script took too long to execute. Increase max_execution_time in php.ini, optimize slow operations, or use set_time_limit() for long-running tasks.', 'Execution Time', 'https://www.php.net/manual/en/function.set-time-limit.php');
-        }
-
-        return $customSolutions;
-    }
-
-    private function setSolutions(string $title, string $description, string $linksText, string $linkURL = ''): array
-    {
-        return [
-            'title' => $title,
-            'description' => $description,
-            'links' => [
-                ['text' => $linksText, 'url' => $linkURL]
-            ]
-        ];
+        return $solutions;
     }
 
     /**
@@ -704,7 +720,7 @@ HTML;
     /**
      * Render the error page
      */
-    private function render()
+    private function render(): void
     {
         // Discard any partial output of the application so the error output
         // is not mixed into half-rendered HTML.
@@ -889,7 +905,7 @@ HTML;
      * convention, e.g. Symfony's HttpException) choose their own 4xx/5xx
      * status; everything else is a 500.
      */
-    private function resolveStatusCode($exception): int
+    private function resolveStatusCode(\Throwable $exception): int
     {
         if (method_exists($exception, 'getStatusCode')) {
             try {
