@@ -6,6 +6,12 @@ All notable changes to Hitilafu are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+### Upgrade notes
+- **Script requests get JSON.** A `fetch()` call that used to receive the HTML error page now receives JSON. Code that read the HTML from such a response should read the JSON instead.
+- **API requests in production get JSON** instead of the HTML production page, with the same status code.
+
 ### Added
 - The error page shows the Hitilafu logo and the app name in a top bar, and the Hitilafu icon in the browser tab (#41).
 - A plain `fetch()` with no extra headers now gets the JSON error instead of the HTML page. Requests are recognised by the browser's `Sec-Fetch-Dest: empty` header, sent over HTTPS and to `localhost`, or by a JSON request body. Requests that ask for HTML, such as htmx and Turbo, still get HTML (#42, #43).
@@ -63,6 +69,7 @@ Makes the handler reliable on PHP 8 and safe to leave installed in production, a
 
 First release.
 
-[Unreleased]: https://github.com/bim-g/hitilafu/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/bim-g/hitilafu/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/bim-g/hitilafu/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/bim-g/hitilafu/compare/0.0.1...0.1.0
 [0.0.1]: https://github.com/bim-g/hitilafu/releases/tag/0.0.1

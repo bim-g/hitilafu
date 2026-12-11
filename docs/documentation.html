@@ -22,7 +22,7 @@
                 <a href="demo.html">Live demo</a>
                 <a href="https://github.com/bim-g/hitilafu">GitHub</a>
             </nav>
-            <span class="version">v0.1.0</span>
+            <span class="version">v0.2.0</span>
         </div>
     </header>
 
@@ -60,7 +60,7 @@
             </ol>
             <p class="toc__group">Project</p>
             <ol>
-                <li><a href="#upgrading">Upgrading to 0.1.0</a></li>
+                <li><a href="#upgrading">Upgrading</a></li>
                 <li><a href="#contributing">Contributing</a></li>
             </ol>
         </nav>
@@ -298,7 +298,14 @@ Hitilafu::register();
             </section>
 
             <section id="upgrading" aria-labelledby="upgrading-h">
-                <h2 id="upgrading-h">Upgrading to 0.1.0</h2>
+                <h2 id="upgrading-h">Upgrading</h2>
+                <h3>To 0.2.0</h3>
+                <ul>
+                    <li><strong>Script requests get JSON.</strong> A <code>fetch()</code> call that used to receive the HTML error page now receives JSON, as described in <a href="#formats">HTML, JSON and text</a>.</li>
+                    <li><strong>API requests in production get JSON</strong> instead of the HTML production page, with the same status code.</li>
+                </ul>
+                <p>The full list of changes is in the <a href="https://github.com/bim-g/hitilafu/blob/master/CHANGELOG.md">changelog</a>.</p>
+                <h3>To 0.1.0</h3>
                 <ul>
                     <li><strong>Turn off debug mode in production</strong> with <code>setDebug(false)</code>, as described in <a href="#production">Production mode</a>.</li>
                     <li><strong>Warnings can now be caught.</strong> A <code>catch (Exception $e)</code> around code that triggers a warning now catches it as an <code>ErrorException</code>, where previously the page appeared at once.</li>
