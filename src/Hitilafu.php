@@ -312,7 +312,7 @@ class Hitilafu implements HitilafuContract
         $this->report($exception);
 
         if (!$this->debug) {
-            $this->renderProductionPage();
+            $this->renderProductionPage($this->resolveStatusCode($exception));
             exit(1);
         }
 
@@ -825,24 +825,38 @@ class Hitilafu implements HitilafuContract
 
     /**
      * Generic error page for production: no technical details at all.
+     * API and script requests get the same information as JSON.
      */
-    private function renderProductionPage(): void
+    private function renderProductionPage(int $status = 500): void
     {
         $this->clearOutputBuffers();
 
+        [$title, $message] = self::productionMessage($status);
+
+        if ($this->wantsJson()) {
+            if (!headers_sent()) {
+                http_response_code($status);
+                header('Content-Type: application/json; charset=UTF-8');
+            }
+            echo json_encode(['error' => ['status' => $status, 'message' => $title]], JSON_UNESCAPED_SLASHES);
+            return;
+        }
+
         if (!headers_sent()) {
-            http_response_code(500);
+            http_response_code($status);
             header('Content-Type: text/html; charset=UTF-8');
         }
 
         $appName = htmlspecialchars($this->appName, ENT_QUOTES, 'UTF-8');
+        $title = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+        $message = htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
         echo <<<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Server Error - {$appName}</title>
+    <title>{$title} - {$appName}</title>
     <style>
         body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -854,8 +868,8 @@ class Hitilafu implements HitilafuContract
 </head>
 <body>
     <div class="box">
-        <h1>500</h1>
-        <p>Something went wrong. Please try again later.</p>
+        <h1>{$status}</h1>
+        <p>{$message}</p>
     </div>
 </body>
 </html>
@@ -1015,13 +1029,16 @@ HTML;
      */
     private function renderJson(): void
     {
+        $status = $this->errorData['status'] ?? 500;
+
         if (!headers_sent()) {
-            http_response_code(500);
+            http_response_code($status);
             header('Content-Type: application/json; charset=UTF-8');
         }
 
         echo json_encode([
             'error' => [
+                'status' => $status,
                 'type' => $this->errorData['type'],
                 'message' => $this->errorData['message'],
                 'code' => $this->errorData['code'],
@@ -1065,6 +1082,34 @@ HTML;
         } else {
             echo $out . PHP_EOL;
         }
+    }
+
+    /**
+     * Title and visitor-facing sentence for the production page. Generic on
+     * purpose: nothing here comes from the exception.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function productionMessage(int $status): array
+    {
+        $messages = [
+            400 => ['Bad Request', 'The request could not be understood.'],
+            401 => ['Unauthorized', 'You need to sign in to see this page.'],
+            403 => ['Forbidden', 'You do not have permission to see this page.'],
+            404 => ['Not Found', 'The page you are looking for could not be found.'],
+            405 => ['Method Not Allowed', 'This page does not accept this kind of request.'],
+            419 => ['Page Expired', 'The page has expired. Refresh it and try again.'],
+            429 => ['Too Many Requests', 'Too many requests. Wait a moment and try again.'],
+            503 => ['Service Unavailable', 'The service is temporarily unavailable. Please try again later.'],
+        ];
+
+        if (isset($messages[$status])) {
+            return $messages[$status];
+        }
+
+        return $status < 500
+            ? ['Request Error', 'The request could not be completed.']
+            : ['Server Error', 'Something went wrong. Please try again later.'];
     }
 
     /**

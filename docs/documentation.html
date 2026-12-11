@@ -125,7 +125,7 @@ use Wepesi\Hitilafu\Hitilafu;
                 <div class="note note--danger">
                     <p>The detailed page shows source code, file paths, request data, the session and server settings. Never show it to visitors of a live site.</p>
                 </div>
-                <p>Turn debug mode off in production. Visitors then see a short "500, something went wrong" page with no technical details, and nothing about the error is collected for display.</p>
+                <p>Turn debug mode off in production. Visitors then see a short page with the status code and a generic sentence, such as "500, something went wrong", with no technical details, and nothing about the error is collected for display. API and JavaScript requests get the same as JSON: <code>{"error": {"status": 500, "message": "Server Error"}}</code>.</p>
 <pre class="code"><code>Hitilafu::register()
 <mark>    -&gt;setDebug(getenv('APP_ENV') !== 'production');</mark></code></pre>
                 <p>Debug mode is on by default so that installing the package shows something useful straight away. Functions registered with <a href="#logging"><code>onError()</code></a> still run in production, so errors are still logged.</p>
@@ -219,6 +219,7 @@ use Wepesi\Hitilafu\Hitilafu;
                 <p>A JSON response looks like this (shortened):</p>
 <pre class="code"><code>{
     "error": {
+        "status": 500,
 <mark>        "type": "RuntimeException",</mark>
         "message": "Payment gateway timeout while charging order A-1042",
         "code": 504,
@@ -245,7 +246,7 @@ use Wepesi\Hitilafu\Hitilafu;
         return 404;
     }
 }</code></pre>
-                <p>In version 0.1.0 this status is used for the detailed HTML page. JSON responses and the production page still answer with 500.</p>
+                <p>The status is used everywhere: on the detailed page, in JSON responses (which also include it as <code>"status"</code>), and on the production page, which then shows a matching message such as "The page you are looking for could not be found."</p>
             </section>
 
             <section id="causes" aria-labelledby="causes-h">

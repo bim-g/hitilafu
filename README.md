@@ -37,7 +37,7 @@ Hitilafu::register()
 ## Production & sensitive data
 
 The detailed page shows source code, paths, request data, session and environment information.
-**Never show it in production**: disable debug mode and a generic "500" page is rendered instead.
+**Never show it in production**: disable debug mode and a generic page with only the status code (for example "500" or "404") is rendered instead, or a short JSON error for API requests.
 
 ```php
 Hitilafu::register()
