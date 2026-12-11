@@ -103,9 +103,10 @@ final class CliFeaturesTest extends TestCase
     {
         [$exitCode, $output] = $this->runFixture('memory_exhaustion');
 
-        self::assertNotSame(0, $exitCode);
-        self::assertStringContainsString('Allowed memory size', $output);
-        self::assertStringContainsString('Solution: Memory Limit Exceeded', $output);
+        $details = 'exit code ' . $exitCode . ', PHP ' . PHP_VERSION . ', output: ' . $output;
+        self::assertNotSame(0, $exitCode, $details);
+        self::assertStringContainsString('Allowed memory size', $output, $details);
+        self::assertStringContainsString('Solution: Memory Limit Exceeded', $output, $details);
     }
 
     public function testCliOutputIsPlainText(): void
