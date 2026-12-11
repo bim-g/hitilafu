@@ -77,7 +77,8 @@ class Hitilafu implements HitilafuContract
 
     /**
      * Add custom solution for specific error patterns
-     * @param string $pattern Regex pattern to match error message or file
+     * @param string $pattern Text to look for (case-insensitive) in the error message or file path,
+     *                        or a full delimited regex such as '#app/models/.*#i'
      * @param string $title Title of the solution
      * @param string $description Description of the solution
      * @param array $links Array of ['text' => '', 'url' => ''] for additional resources
@@ -338,8 +339,8 @@ class Hitilafu implements HitilafuContract
         // Check custom solutions first
         foreach ($this->customSolutions as $solution) {
             if (
-                preg_match('/' . $solution['pattern'] . '/i', $message) ||
-                preg_match('/' . $solution['pattern'] . '/i', $file)
+                $this->matchesPattern($solution['pattern'], $message) ||
+                $this->matchesPattern($solution['pattern'], $file)
             ) {
                 $solutions[] = $solution;
             }
@@ -350,6 +351,54 @@ class Hitilafu implements HitilafuContract
         $solutions = array_merge($solutions, $builtInSolutions);
 
         return $solutions;
+    }
+
+    /**
+     * Match a custom solution pattern against a subject.
+     *
+     * A complete delimited regex (e.g. '#app/models/.*#i') is used as-is;
+     * anything else is treated as plain text and matched case-insensitively,
+     * so paths with '/' or class names with '\' work without escaping.
+     * Invalid regexes never raise a warning, which would re-enter the handler.
+     */
+    private function matchesPattern(string $pattern, string $subject): bool
+    {
+        if ($pattern === '') {
+            return false;
+        }
+
+        if ($this->isDelimitedRegex($pattern)) {
+            return $this->silentPregMatch($pattern, $subject) === 1;
+        }
+
+        return stripos($subject, $pattern) !== false;
+    }
+
+    private function isDelimitedRegex(string $pattern): bool
+    {
+        $delimiter = $pattern[0];
+        if (ctype_alnum($delimiter) || ctype_space($delimiter) || $delimiter === '\\') {
+            return false;
+        }
+
+        return $this->silentPregMatch($pattern, '') !== false;
+    }
+
+    /**
+     * preg_match() that never triggers a warning, even while this class is
+     * the active error handler.
+     * @return int|false
+     */
+    private function silentPregMatch(string $pattern, string $subject)
+    {
+        set_error_handler(static function () {
+            return true;
+        });
+        try {
+            return preg_match($pattern, $subject);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**
