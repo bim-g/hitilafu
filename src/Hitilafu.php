@@ -22,6 +22,12 @@ class Hitilafu implements HitilafuContract
     private ?\Throwable $currentException = null;
     /** Memory released on shutdown so the page can be rendered after "Allowed memory size exhausted". */
     private ?string $reservedMemory = null;
+    private bool $debug = true;
+    /** Keys (case-insensitive substrings) whose values are masked in request, session and header data. */
+    private array $hiddenKeys = [
+        'password', 'passwd', 'pwd', 'secret', 'token', 'api_key', 'apikey', 'api-key',
+        'authorization', 'cookie', 'phpsessid', 'csrf', 'xsrf', 'credit_card', 'card_number', 'cvv', 'private_key',
+    ];
 
     private function __construct()
     {
@@ -81,6 +87,34 @@ class Hitilafu implements HitilafuContract
     }
 
     /**
+     * Enable or disable debug mode.
+     *
+     * In debug mode (default) the detailed error page is shown. With debug
+     * disabled a generic "500 - Something went wrong" page is rendered that
+     * reveals no source code, paths, request, session or environment data.
+     * ALWAYS disable debug mode in production, e.g. setDebug(getenv('APP_ENV') !== 'production').
+     */
+    public function setDebug(bool $debug): HitilafuContract
+    {
+        $this->debug = $debug;
+        return $this;
+    }
+
+    /**
+     * Add keys whose values are masked on the error page (GET, POST, cookies,
+     * session and headers). Matching is a case-insensitive substring match.
+     * @param string[] $keys
+     */
+    public function hideKeys(array $keys): HitilafuContract
+    {
+        foreach ($keys as $key) {
+            $this->hiddenKeys[] = strtolower((string)$key);
+        }
+        $this->hiddenKeys = array_values(array_unique($this->hiddenKeys));
+        return $this;
+    }
+
+    /**
      * Add custom solution for specific error patterns
      * @param string $pattern Text to look for (case-insensitive) in the error message or file path,
      *                        or a full delimited regex such as '#app/models/.*#i'
@@ -129,6 +163,11 @@ class Hitilafu implements HitilafuContract
      */
     public function handleException(Throwable $exception)
     {
+        if (!$this->debug) {
+            $this->renderProductionPage();
+            exit(1);
+        }
+
         // An error raised while we are already handling one (e.g. inside the
         // template) must not re-enter the renderer: fall back to plain text.
         if ($this->handling) {
@@ -311,13 +350,41 @@ class Hitilafu implements HitilafuContract
         return [
             'method' => $_SERVER['REQUEST_METHOD'] ?? 'CLI',
             'url' => $this->getCurrentUrl(),
-            'get' => $_GET,
-            'post' => $_POST,
+            'get' => $this->redact($_GET),
+            'post' => $this->redact($_POST),
             'files' => $_FILES,
-            'cookies' => $_COOKIE,
-            'headers' => $this->getHeaders(),
-            'session' => isset($_SESSION) ? $_SESSION : []
+            'cookies' => $this->redact($_COOKIE),
+            'headers' => $this->redact($this->getHeaders()),
+            'session' => isset($_SESSION) ? $this->redact($_SESSION) : []
         ];
+    }
+
+    /**
+     * Recursively mask values whose key matches one of the hidden keys.
+     */
+    private function redact(array $data, int $depth = 0): array
+    {
+        $hidden = $this->hiddenKeys;
+        $sessionName = session_name();
+        if (is_string($sessionName) && $sessionName !== '') {
+            $hidden[] = strtolower($sessionName);
+        }
+
+        foreach ($data as $key => $value) {
+            $lowerKey = strtolower((string)$key);
+            foreach ($hidden as $needle) {
+                if ($needle !== '' && strpos($lowerKey, $needle) !== false) {
+                    $data[$key] = '********';
+                    continue 2;
+                }
+            }
+
+            if (is_array($value) && $depth < 10) {
+                $data[$key] = $this->redact($value, $depth + 1);
+            }
+        }
+
+        return $data;
     }
 
     /**
@@ -521,6 +588,45 @@ class Hitilafu implements HitilafuContract
                 ['text' => $linksText, 'url' => $linkURL]
             ]
         ];
+    }
+
+    /**
+     * Generic error page for production: no technical details at all.
+     */
+    private function renderProductionPage(): void
+    {
+        $this->clearOutputBuffers();
+
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: text/html; charset=UTF-8');
+        }
+
+        $appName = htmlspecialchars($this->appName, ENT_QUOTES, 'UTF-8');
+        echo <<<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Error - {$appName}</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+               font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+               background: #f7f7f8; color: #1f2328; }
+        .box { text-align: center; padding: 40px; }
+        h1 { font-size: 64px; margin: 0; color: #d1242f; }
+        p { font-size: 18px; color: #59636e; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>500</h1>
+        <p>Something went wrong. Please try again later.</p>
+    </div>
+</body>
+</html>
+HTML;
     }
 
     /**

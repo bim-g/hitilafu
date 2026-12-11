@@ -31,6 +31,23 @@ Hitilafu::register()
     ->setTheme('dark'); // or 'light'
 ```
 
+## Production & sensitive data
+
+The detailed page shows source code, paths, request data, session and environment information.
+**Never show it in production**: disable debug mode and a generic "500" page is rendered instead.
+
+```php
+Hitilafu::register()
+    ->setDebug(getenv('APP_ENV') !== 'production');
+```
+
+Values of sensitive keys (passwords, tokens, secrets, `Authorization`/`Cookie` headers, the session cookie, …)
+are masked in GET, POST, cookies, session and headers. Add your own keys with `hideKeys()`:
+
+```php
+Hitilafu::register()->hideKeys(['ssn', 'iban']);
+```
+
 ## Custom Solutions
 
 Add custom solutions for specific error patterns:
