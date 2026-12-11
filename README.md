@@ -48,6 +48,10 @@ Hitilafu::register()
 ```
 custom solutions are used based on the application implementation like (plugins, component, models, controllers, ...)
 
+The pattern is matched against the error message and the file path. Plain text is matched case-insensitively
+(`'app/models'`, `'Composer\Autoload'` work as written); pass a full delimited regex such as `'#app/(models|controllers)/#i'`
+when you need regex features.
+
 ![image](/assets/Screenshot%202025-12-02%20135752.png)
 
 ## Important: Syntax Error Limitations
