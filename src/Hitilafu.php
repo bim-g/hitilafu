@@ -159,6 +159,7 @@ class Hitilafu implements HitilafuContract
             'file' => $exception->getFile(),
             'line' => $exception->getLine(),
             'code' => $exception->getCode(),
+            'status' => $this->resolveStatusCode($exception),
             'trace' => $this->parseStackTrace($exception),
             'context' => $this->getFileContext($exception->getFile(), $exception->getLine()),
             'request' => $this->getRequestData(),
@@ -433,10 +434,31 @@ class Hitilafu implements HitilafuContract
     {
         // Set appropriate headers
         if (!headers_sent()) {
-            http_response_code(500);
+            http_response_code($this->errorData['status'] ?? 500);
             header('Content-Type: text/html; charset=UTF-8');
         }
 
         include __DIR__ . '/ErrorTemplate.php';
+    }
+
+    /**
+     * HTTP status to send: exceptions exposing getStatusCode() (the common
+     * convention, e.g. Symfony's HttpException) choose their own 4xx/5xx
+     * status; everything else is a 500.
+     */
+    private function resolveStatusCode($exception): int
+    {
+        if (method_exists($exception, 'getStatusCode')) {
+            try {
+                $status = $exception->getStatusCode();
+            } catch (\Throwable $e) {
+                return 500;
+            }
+            if (is_int($status) && $status >= 400 && $status <= 599) {
+                return $status;
+            }
+        }
+
+        return 500;
     }
 }
