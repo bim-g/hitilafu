@@ -18,11 +18,13 @@ class Hitilafu implements HitilafuContract
     private static ?Hitilafu $instance = null;
     private array $errorData = [];
     private array $customSolutions = [];
+    /** @phpstan-ignore property.onlyWritten (read in ErrorTemplate.php) */
     private string $theme = 'dark';
     private string $appName = 'Hitilafu';
     private bool $handling = false;
     private ?\Throwable $currentException = null;
     /** Memory released on shutdown so the page can be rendered after "Allowed memory size exhausted". */
+    /** @phpstan-ignore property.onlyWritten (memory set aside, freed when PHP runs out of memory) */
     private ?string $reservedMemory = null;
     private bool $debug = true;
     /** Keys (case-insensitive substrings) whose values are masked in request, session and header data. */
@@ -177,6 +179,7 @@ class Hitilafu implements HitilafuContract
     /**
      * Build the editor URL for a file and line, or null when no editor is set.
      */
+    /** @phpstan-ignore method.unused (called from ErrorTemplate.php) */
     private function editorUrl(string $file, int $line): ?string
     {
         if ($this->editor === null || $this->editor === '' || !is_file($file)) {
@@ -203,6 +206,7 @@ class Hitilafu implements HitilafuContract
     /**
      * File path as displayed on the page (relative to the base path if set).
      */
+    /** @phpstan-ignore method.unused (called from ErrorTemplate.php) */
     private function displayPath(string $file): string
     {
         if ($this->basePath === null || $this->basePath === '') {
@@ -271,7 +275,8 @@ class Hitilafu implements HitilafuContract
      * @param string $errstr
      * @param string|null $errfile
      * @param int|null $errline
-     * @return void
+     * @return bool false to let PHP handle errors outside error_reporting();
+     *              otherwise the error is thrown as an ErrorException
      */
     public function handleError(int $errno, string $errstr, ?string $errfile = null, ?int $errline = null)
     {
@@ -335,6 +340,8 @@ class Hitilafu implements HitilafuContract
      * 
      * To test parse error handling, create a separate file with syntax errors
      * and include it after registering the handler.
+     *
+     * @return void
      */
     public function handleShutdown()
     {
@@ -371,7 +378,7 @@ class Hitilafu implements HitilafuContract
     private function raiseMemoryLimit(): void
     {
         $limit = ini_get('memory_limit');
-        if ($limit === false || $limit === '-1') {
+        if ($limit === '-1') {
             return;
         }
 
@@ -448,7 +455,7 @@ class Hitilafu implements HitilafuContract
                 'index' => $index,
                 'file' => $file,
                 'line' => $line,
-                'function' => $item['function'] ?? '',
+                'function' => $item['function'],
                 'class' => $item['class'] ?? '',
                 'type' => $item['type'] ?? '',
                 'args' => $this->formatArgs($item['args'] ?? []),
@@ -464,7 +471,7 @@ class Hitilafu implements HitilafuContract
      */
     private function getFileContext(string $file, int $line, int $context = 10): array
     {
-        if (!is_string($file) || $line < 1 || !is_file($file) || !is_readable($file)) {
+        if ($line < 1 || !is_file($file) || !is_readable($file)) {
             return [];
         }
 
@@ -483,7 +490,8 @@ class Hitilafu implements HitilafuContract
             }
 
             for ($number = $start; $number <= $end && !$handle->eof(); $number++) {
-                $content = rtrim((string)$handle->current(), "\r\n");
+                $current = $handle->current();
+                $content = is_string($current) ? rtrim($current, "\r\n") : '';
                 if (strlen($content) > self::MAX_LINE_LENGTH) {
                     $content = $this->truncate($content, self::MAX_LINE_LENGTH);
                 }
@@ -577,7 +585,7 @@ class Hitilafu implements HitilafuContract
     {
         $hidden = $this->hiddenKeys;
         $sessionName = session_name();
-        if (is_string($sessionName) && $sessionName !== '') {
+        if (is_string($sessionName)) {
             $hidden[] = strtolower($sessionName);
         }
 
@@ -950,6 +958,10 @@ HTML;
     /**
      * Convert any request/session value into a printable string.
      * @param mixed $value
+     */
+    /**
+     * @param mixed $value
+     * @phpstan-ignore method.unused (called from ErrorTemplate.php)
      */
     private function stringifyValue($value): string
     {

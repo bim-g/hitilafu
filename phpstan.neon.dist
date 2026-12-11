@@ -1,0 +1,10 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    excludePaths:
+        # Mostly HTML, included from inside Hitilafu::render().
+        - src/ErrorTemplate.php
+    ignoreErrors:
+        # Array element types are not annotated yet.
+        - identifier: missingType.iterableValue

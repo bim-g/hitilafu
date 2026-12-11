@@ -166,5 +166,6 @@ The handler provides intelligent solutions for common errors:
 
 ```bash
 composer install
-composer test
+composer test      # PHPUnit, needs PHP 8.2+ for the installed version
+composer analyse   # PHPStan static analysis
 ```
