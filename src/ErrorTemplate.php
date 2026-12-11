@@ -125,6 +125,38 @@
         flex-shrink: 0;
     }
 
+    .error-previous {
+        margin-top: 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .error-previous-item {
+        font-size: 14px;
+        color: rgba(255, 255, 255, 0.9);
+        background: rgba(0, 0, 0, 0.15);
+        border-left: 3px solid rgba(255, 255, 255, 0.5);
+        padding: 8px 12px;
+        border-radius: 4px;
+    }
+
+    .error-previous-item .previous-label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        opacity: 0.75;
+        margin-right: 6px;
+    }
+
+    .error-previous-item .previous-location {
+        display: block;
+        margin-top: 4px;
+        font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        font-size: 12px;
+        opacity: 0.8;
+    }
+
     .theme-toggle {
         position: fixed;
         top: 20px;
@@ -643,6 +675,18 @@
                     </svg>
                     <span><?php echo htmlspecialchars($this->errorData['file']); ?>:<?php echo $this->errorData['line']; ?></span>
                 </div>
+                <?php if (!empty($this->errorData['previous'])): ?>
+                <div class="error-previous">
+                    <?php foreach ($this->errorData['previous'] as $previous): ?>
+                    <div class="error-previous-item">
+                        <span class="previous-label">Caused by</span>
+                        <strong><?php echo htmlspecialchars($previous['type']); ?></strong>:
+                        <?php echo htmlspecialchars($previous['message']); ?>
+                        <span class="previous-location"><?php echo htmlspecialchars($previous['file']); ?>:<?php echo (int)$previous['line']; ?></span>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
             </div>
         </div>
 
