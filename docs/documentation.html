@@ -212,9 +212,10 @@ use Wepesi\Hitilafu\Hitilafu;
                 <p>Hitilafu picks the format that suits whoever made the request.</p>
                 <ul>
                     <li><strong>Browsers</strong> get the HTML page.</li>
-                    <li><strong>API and JavaScript requests</strong> get JSON: requests whose <code>Accept</code> header asks for JSON, or that send <code>X-Requested-With: XMLHttpRequest</code>.</li>
+                    <li><strong>API and JavaScript requests</strong> get JSON. That covers <code>fetch()</code> and XHR calls, including a plain <code>fetch('/url')</code> with no headers, requests whose <code>Accept</code> header asks for JSON, requests that send <code>X-Requested-With: XMLHttpRequest</code>, and requests with a JSON body.</li>
                     <li><strong>Command-line scripts</strong> get a plain-text report on standard error, with the code around the failing line and the stack trace.</li>
                 </ul>
+                <p>Browsers mark requests made by scripts with the <code>Sec-Fetch-Dest: empty</code> header, which is how a plain <code>fetch()</code> is recognised. Browsers send it over HTTPS and to <code>localhost</code> only; elsewhere, add <code>Accept: application/json</code> to your requests. A script that asks for HTML, as htmx and Turbo do with <code>Accept: text/html</code>, gets the HTML page.</p>
                 <p>A JSON response looks like this (shortened):</p>
 <pre class="code"><code>{
     "error": {
