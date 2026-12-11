@@ -1,0 +1,203 @@
+<?php
+
+namespace Wepesi\Hitilafu\Tests;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Behaviour in a web request: the fixtures in tests/fixtures/web are served
+ * by PHP's built-in web server so headers, status codes and bodies are real.
+ */
+final class WebFeaturesTest extends TestCase
+{
+    /** @var resource|null */
+    private static $server = null;
+    private static string $baseUrl = '';
+
+    public static function setUpBeforeClass(): void
+    {
+        $probe = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        if ($probe === false) {
+            self::markTestSkipped('Cannot open a local port: ' . $errstr);
+        }
+        $address = stream_socket_get_name($probe, false);
+        fclose($probe);
+        $port = (int)substr($address, strrpos($address, ':') + 1);
+
+        $command = [PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', __DIR__ . '/fixtures/web'];
+        $null = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
+        self::$server = proc_open($command, [['pipe', 'r'], ['file', $null, 'w'], ['file', $null, 'w']], $pipes);
+        if (!is_resource(self::$server)) {
+            self::markTestSkipped('Cannot start the PHP built-in web server.');
+        }
+
+        self::$baseUrl = 'http://127.0.0.1:' . $port;
+
+        // Wait until the server accepts connections (max ~5 seconds).
+        for ($i = 0; $i < 100; $i++) {
+            $connection = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
+            if ($connection !== false) {
+                fclose($connection);
+                return;
+            }
+            usleep(50000);
+        }
+
+        self::markTestSkipped('The PHP built-in web server did not start.');
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        if (is_resource(self::$server)) {
+            proc_terminate(self::$server);
+            proc_close(self::$server);
+        }
+        self::$server = null;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @return array{status: int, headers: array<string, string>, body: string}
+     */
+    private function request(string $fixture, array $headers = [], ?string $postBody = null): array
+    {
+        $headerLines = [];
+        foreach ($headers as $name => $value) {
+            $headerLines[] = $name . ': ' . $value;
+        }
+        if ($postBody !== null) {
+            $headerLines[] = 'Content-Type: application/x-www-form-urlencoded';
+        }
+
+        $context = stream_context_create(['http' => [
+            'method' => $postBody === null ? 'GET' : 'POST',
+            'header' => implode("\r\n", $headerLines),
+            'content' => $postBody ?? '',
+            'ignore_errors' => true,
+            'timeout' => 20,
+        ]]);
+
+        $body = file_get_contents(self::$baseUrl . '/' . $fixture . '.php', false, $context);
+        $responseHeaders = function_exists('http_get_last_response_headers')
+            ? (http_get_last_response_headers() ?? [])
+            : ($http_response_header ?? []);
+
+        $status = 0;
+        $parsed = [];
+        foreach ($responseHeaders as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $match)) {
+                $status = (int)$match[1];
+            } elseif (strpos($line, ':') !== false) {
+                [$name, $value] = explode(':', $line, 2);
+                $parsed[strtolower(trim($name))] = trim($value);
+            }
+        }
+
+        return ['status' => $status, 'headers' => $parsed, 'body' => (string)$body];
+    }
+
+    public function testHtmlErrorPage(): void
+    {
+        $response = $this->request('exception');
+
+        self::assertSame(500, $response['status']);
+        self::assertStringStartsWith('text/html', $response['headers']['content-type'] ?? '');
+        self::assertStringStartsWith('<!DOCTYPE html>', ltrim($response['body']), 'Partial application output is discarded.');
+        self::assertStringContainsString('<title>RuntimeException - Web Fixture', $response['body']);
+        self::assertStringContainsString('web &lt;b&gt;failure&lt;/b&gt;', $response['body']);
+        self::assertStringNotContainsString('web <b>failure</b>', $response['body']);
+    }
+
+    public function testJsonForApiRequests(): void
+    {
+        $response = $this->request('exception', ['Accept' => 'application/json']);
+
+        self::assertSame(500, $response['status']);
+        self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
+
+        $json = json_decode($response['body'], true);
+        self::assertIsArray($json);
+        self::assertSame('RuntimeException', $json['error']['type']);
+        self::assertSame('web <b>failure</b>', $json['error']['message']);
+        self::assertNotEmpty($json['error']['trace']);
+    }
+
+    public function testJsonForXmlHttpRequests(): void
+    {
+        $response = $this->request('exception', ['X-Requested-With' => 'XMLHttpRequest']);
+
+        self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
+        self::assertIsArray(json_decode($response['body'], true));
+    }
+
+    public function testStatusCodeFromException(): void
+    {
+        $response = $this->request('status_code');
+
+        self::assertSame(404, $response['status']);
+        self::assertStringContainsString('page not found', $response['body']);
+    }
+
+    public function testProductionModeHidesAllDetails(): void
+    {
+        $response = $this->request('production');
+
+        self::assertSame(500, $response['status']);
+        self::assertStringContainsString('<h1>500</h1>', $response['body']);
+        self::assertStringNotContainsString('SECRET_PRODUCTION_MESSAGE', $response['body']);
+        self::assertStringNotContainsString('production.php', $response['body']);
+        self::assertStringNotContainsString('RuntimeException', $response['body']);
+    }
+
+    public function testSensitiveValuesAreMasked(): void
+    {
+        $response = $this->request(
+            'redaction',
+            ['Cookie' => 'PHPSESSID=SESSION_ID_VALUE; theme=VISIBLE_THEME', 'Authorization' => 'Bearer AUTH_TOKEN_VALUE'],
+            http_build_query(['email' => 'VISIBLE_EMAIL', 'password' => 'PASSWORD_VALUE', 'nested' => ['api_token' => 'NESTED_TOKEN_VALUE']])
+        );
+
+        // Only the rendered request data matters: drop the source code context.
+        $body = preg_replace('#<div class="code-line-content">.*?</div>#s', '', $response['body']);
+
+        foreach (['PASSWORD_VALUE', 'NESTED_TOKEN_VALUE', 'SESSION_ID_VALUE', 'AUTH_TOKEN_VALUE', 'SESSION_SECRET_VALUE', 'SSN_VALUE'] as $secret) {
+            self::assertStringNotContainsString($secret, $body, $secret . ' must be masked');
+        }
+        foreach (['VISIBLE_EMAIL', 'VISIBLE_THEME', 'VISIBLE_LOCALE'] as $visible) {
+            self::assertStringContainsString($visible, $body);
+        }
+        self::assertStringContainsString('********', $body);
+    }
+
+    public function testPreviousExceptionsAreShown(): void
+    {
+        $response = $this->request('previous_chain');
+
+        self::assertSame(2, substr_count($response['body'], 'class="previous-label">Caused by'));
+        self::assertStringContainsString('<strong>LogicException</strong>', $response['body']);
+        self::assertStringContainsString('<strong>InvalidArgumentException</strong>', $response['body']);
+        self::assertLessThan(
+            strpos($response['body'], '<strong>InvalidArgumentException</strong>'),
+            strpos($response['body'], '<strong>LogicException</strong>'),
+            'Causes are listed from the closest to the root cause.'
+        );
+    }
+
+    public function testEditorLinksAndRelativePaths(): void
+    {
+        $response = $this->request('editor_links');
+
+        self::assertMatchesRegularExpression('#href="vscode://file/[^"]*editor_links\.php:\d+"#', $response['body']);
+        self::assertStringContainsString('<span>tests/fixtures/web/editor_links.php:', $response['body']);
+    }
+
+    public function testFailingTemplateFallsBackToPlainText(): void
+    {
+        $response = $this->request('template_failure');
+
+        self::assertSame(500, $response['status']);
+        self::assertStringStartsWith('text/plain', $response['headers']['content-type'] ?? '');
+        self::assertStringContainsString('Exception: broken template', $response['body']);
+        self::assertStringContainsString('Hitilafu could not render the error page', $response['body']);
+    }
+}

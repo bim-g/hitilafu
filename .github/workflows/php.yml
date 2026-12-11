@@ -39,6 +39,11 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-php-${{ matrix.php }}-
 
+    # PHPUnit 10+ needs PHP 8.1: on PHP 8.0 only the library itself is installed and linted.
+    - name: Drop PHPUnit on PHP 8.0
+      if: matrix.php == '8.0'
+      run: composer remove --dev phpunit/phpunit --no-update
+
     - name: Install dependencies
       run: composer update --prefer-dist --no-progress
 
@@ -46,4 +51,5 @@ jobs:
       run: find src tests example -name '*.php' -print0 | xargs -0 -n1 php -l
 
     - name: Run test suite
+      if: matrix.php != '8.0'
       run: composer run-script test

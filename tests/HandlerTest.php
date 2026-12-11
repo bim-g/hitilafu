@@ -63,16 +63,4 @@ final class HandlerTest extends TestCase
 
         self::assertStringContainsString('Database Connection Failed', $output);
     }
-
-    public function testHtmlInMessageIsEscapedOnTheErrorPage(): void
-    {
-        [, $output] = $this->runFixture('html_in_message');
-
-        if (stripos($output, '<html') === false) {
-            self::markTestSkipped('Not rendered as HTML in this environment.');
-        }
-
-        self::assertStringNotContainsString('<script>alert("xss")</script>', $output);
-        self::assertStringContainsString('&lt;script&gt;', $output);
-    }
 }
