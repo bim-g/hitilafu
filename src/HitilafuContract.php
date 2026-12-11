@@ -12,6 +12,7 @@ interface HitilafuContract
     public function setDebug(bool $debug): HitilafuContract;
     public function hideKeys(array $keys): HitilafuContract;
     public function addSolution(string $pattern, string $title, string $description, array $links = []): HitilafuContract;
+    public function onError(callable $reporter): HitilafuContract;
     public function handleError(int $errno, string $errstr, ?string $errfile = null, ?int $errline = null);
     public function handleException(Throwable $exception);
     public function handleShutdown();
