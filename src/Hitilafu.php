@@ -163,8 +163,33 @@ class Hitilafu implements HitilafuContract
             'context' => $this->getFileContext($exception->getFile(), $exception->getLine()),
             'request' => $this->getRequestData(),
             'environment' => $this->getEnvironmentData(),
-            'solutions' => $this->getSolutions($exception)
+            'solutions' => $this->getSolutions($exception),
+            'previous' => $this->getPreviousChain($exception)
         ];
+    }
+
+    /**
+     * Collect the chain of previous exceptions (the root cause is last).
+     */
+    private function getPreviousChain($exception): array
+    {
+        $chain = [];
+        $seen = [];
+        $previous = $exception->getPrevious();
+
+        while ($previous !== null && count($chain) < 20 && !in_array($previous, $seen, true)) {
+            $seen[] = $previous;
+            $chain[] = [
+                'type' => get_class($previous),
+                'message' => $previous->getMessage(),
+                'file' => $previous->getFile(),
+                'line' => $previous->getLine(),
+                'code' => $previous->getCode(),
+            ];
+            $previous = $previous->getPrevious();
+        }
+
+        return $chain;
     }
 
     /**
