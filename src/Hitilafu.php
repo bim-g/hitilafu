@@ -20,6 +20,8 @@ class Hitilafu implements HitilafuContract
     private string $appPath;
     private bool $handling = false;
     private ?\Throwable $currentException = null;
+    /** Memory released on shutdown so the page can be rendered after "Allowed memory size exhausted". */
+    private ?string $reservedMemory = null;
 
     private function __construct()
     {
@@ -51,6 +53,7 @@ class Hitilafu implements HitilafuContract
         set_error_handler([$instance, 'handleError']);
         set_exception_handler([$instance, 'handleException']);
         register_shutdown_function([$instance, 'handleShutdown']);
+        $instance->reservedMemory = str_repeat(' ', 64 * 1024);
 
         return $instance;
     }
@@ -158,7 +161,14 @@ class Hitilafu implements HitilafuContract
      */
     public function handleShutdown()
     {
+        // Give the handler some room to work if the script died of memory exhaustion.
+        $this->reservedMemory = null;
+
         $error = error_get_last();
+
+        if ($error !== null && stripos($error['message'], 'Allowed memory size') === 0) {
+            $this->raiseMemoryLimit();
+        }
 
         if ($error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR])) {
             $exception = new ErrorException(
@@ -171,6 +181,20 @@ class Hitilafu implements HitilafuContract
 
             $this->handleException($exception);
         }
+    }
+
+    /**
+     * Raise memory_limit a little above current usage so the error page,
+     * which reads source files and request data, can still be built.
+     */
+    private function raiseMemoryLimit(): void
+    {
+        $limit = ini_get('memory_limit');
+        if ($limit === false || $limit === '-1') {
+            return;
+        }
+
+        @ini_set('memory_limit', (string)(memory_get_usage(true) + 32 * 1024 * 1024));
     }
 
     /**
