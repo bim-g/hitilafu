@@ -65,7 +65,7 @@ final class WebFeaturesTest extends TestCase
         foreach ($headers as $name => $value) {
             $headerLines[] = $name . ': ' . $value;
         }
-        if ($postBody !== null) {
+        if ($postBody !== null && !isset($headers['Content-Type'])) {
             $headerLines[] = 'Content-Type: application/x-www-form-urlencoded';
         }
 
@@ -128,6 +128,38 @@ final class WebFeaturesTest extends TestCase
     public function testJsonForXmlHttpRequests(): void
     {
         $response = $this->request('exception', ['X-Requested-With' => 'XMLHttpRequest']);
+
+        self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
+        self::assertIsArray(json_decode($response['body'], true));
+    }
+
+    public function testJsonForPlainFetchRequests(): void
+    {
+        // What a browser sends for fetch('/url') with no options.
+        $response = $this->request('exception', ['Accept' => '*/*', 'Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors']);
+
+        self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
+        self::assertIsArray(json_decode($response['body'], true));
+    }
+
+    public function testHtmlForScriptsThatAskForHtml(): void
+    {
+        // htmx and Turbo fetch HTML fragments and say so in Accept.
+        $response = $this->request('exception', ['Accept' => 'text/html, */*', 'Sec-Fetch-Dest' => 'empty']);
+
+        self::assertStringStartsWith('text/html', $response['headers']['content-type'] ?? '');
+    }
+
+    public function testHtmlForPageLoads(): void
+    {
+        $response = $this->request('exception', ['Accept' => 'text/html,application/xhtml+xml,*/*;q=0.8', 'Sec-Fetch-Dest' => 'document']);
+
+        self::assertStringStartsWith('text/html', $response['headers']['content-type'] ?? '');
+    }
+
+    public function testJsonForJsonBodies(): void
+    {
+        $response = $this->request('exception', ['Content-Type' => 'application/json'], '{"order":"A-1042"}');
 
         self::assertStringStartsWith('application/json', $response['headers']['content-type'] ?? '');
         self::assertIsArray(json_decode($response['body'], true));

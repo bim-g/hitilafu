@@ -960,16 +960,38 @@ HTML;
     }
 
     /**
-     * Whether the client asked for JSON (API calls, fetch/XHR requests).
+     * Whether the client wants JSON: API calls and requests made by scripts
+     * (fetch, XHR), as opposed to a browser loading a page.
      */
     private function wantsJson(): bool
     {
         $accept = strtolower($_SERVER['HTTP_ACCEPT'] ?? '');
         $requestedWith = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');
 
-        return $requestedWith === 'xmlhttprequest'
+        if ($requestedWith === 'xmlhttprequest'
             || strpos($accept, 'application/json') !== false
-            || strpos($accept, '+json') !== false;
+            || strpos($accept, '+json') !== false) {
+            return true;
+        }
+
+        // A script that explicitly asks for HTML (htmx, Turbo, pjax) gets HTML.
+        if (strpos($accept, 'text/html') !== false) {
+            return false;
+        }
+
+        // Browsers mark fetch() and XHR requests with "Sec-Fetch-Dest: empty"
+        // (page loads send "document"), so a plain fetch() that sends no Accept
+        // header still gets JSON. Sent over HTTPS and to localhost only.
+        $fetchDest = strtolower($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '');
+        if ($fetchDest === 'empty') {
+            return true;
+        }
+
+        // A request that sent a JSON body expects a JSON answer.
+        $contentType = strtolower($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '');
+
+        return strpos($contentType, 'application/json') !== false
+            || strpos($contentType, '+json') !== false;
     }
 
     /**
