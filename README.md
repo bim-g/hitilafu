@@ -49,6 +49,16 @@ are masked in GET, POST, cookies, session and headers. Add your own keys with `h
 Hitilafu::register()->hideKeys(['ssn', 'iban']);
 ```
 
+## Editor links & short paths
+
+Click a file location to open it in your editor, and show paths relative to your project:
+
+```php
+Hitilafu::register()
+    ->setEditor('vscode') // cursor, phpstorm, idea, sublime, atom or 'myeditor://open?file=%file&line=%line'
+    ->setBasePath(__DIR__);
+```
+
 ## Reporting / logging
 
 Register reporters that receive every handled error before the page is rendered (log it, send it to an error tracker, …). Any PSR-3 logger works:

@@ -31,6 +31,8 @@ class Hitilafu implements HitilafuContract
         'password', 'passwd', 'pwd', 'secret', 'token', 'api_key', 'apikey', 'api-key',
         'authorization', 'cookie', 'phpsessid', 'csrf', 'xsrf', 'credit_card', 'card_number', 'cvv', 'private_key',
     ];
+    private ?string $editor = null;
+    private ?string $basePath = null;
     /** @var callable[] */
     private array $reporters = [];
     private bool $registered = false;
@@ -155,6 +157,71 @@ class Hitilafu implements HitilafuContract
         }
         $this->hiddenKeys = array_values(array_unique($this->hiddenKeys));
         return $this;
+    }
+
+    /**
+     * Make file locations clickable to open them in an editor.
+     * @param string $editor 'vscode', 'cursor', 'phpstorm', 'idea', 'sublime', 'atom',
+     *                       or a custom URL template using %file and %line,
+     *                       e.g. 'vscode://file/%file:%line'
+     */
+    public function setEditor(string $editor): HitilafuContract
+    {
+        $this->editor = $editor;
+        return $this;
+    }
+
+    /**
+     * Project root: file paths on the page are shown relative to it.
+     */
+    public function setBasePath(string $path): HitilafuContract
+    {
+        $this->basePath = rtrim(str_replace('\\', '/', $path), '/');
+        return $this;
+    }
+
+    /**
+     * Build the editor URL for a file and line, or null when no editor is set.
+     */
+    private function editorUrl(string $file, int $line): ?string
+    {
+        if ($this->editor === null || $this->editor === '' || !is_file($file)) {
+            return null;
+        }
+
+        $presets = [
+            'vscode' => 'vscode://file/%file:%line',
+            'cursor' => 'cursor://file/%file:%line',
+            'phpstorm' => 'phpstorm://open?file=%file&line=%line',
+            'idea' => 'idea://open?file=%file&line=%line',
+            'sublime' => 'subl://open?url=file://%file&line=%line',
+            'atom' => 'atom://core/open/file?filename=%file&line=%line',
+        ];
+        $template = $presets[strtolower($this->editor)] ?? $this->editor;
+
+        $path = str_replace('\\', '/', $file);
+        $encoded = str_replace('%2F', '/', rawurlencode($path));
+        $encoded = str_replace('%3A', ':', $encoded);
+
+        return strtr($template, ['%file' => $encoded, '%line' => (string)max(1, $line)]);
+    }
+
+    /**
+     * File path as displayed on the page (relative to the base path if set).
+     */
+    private function displayPath(string $file): string
+    {
+        if ($this->basePath === null || $this->basePath === '') {
+            return $file;
+        }
+
+        $normalized = str_replace('\\', '/', $file);
+        $prefix = $this->basePath . '/';
+        $matches = DIRECTORY_SEPARATOR === '\\'
+            ? stripos($normalized, $prefix) === 0
+            : strpos($normalized, $prefix) === 0;
+
+        return $matches ? substr($normalized, strlen($prefix)) : $file;
     }
 
     /**
