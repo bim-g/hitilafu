@@ -8,6 +8,8 @@ interface HitilafuContract
 {
     public static function register(): HitilafuContract;
     public function setTheme(string $theme = 'dark'): HitilafuContract;
+    public function setEditor(string $editor): HitilafuContract;
+    public function setBasePath(string $path): HitilafuContract;
     public function setAppName(string $name): HitilafuContract;
     public function setDebug(bool $debug): HitilafuContract;
     public function hideKeys(array $keys): HitilafuContract;

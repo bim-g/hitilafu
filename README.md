@@ -49,6 +49,16 @@ are masked in GET, POST, cookies, session and headers. Add your own keys with `h
 Hitilafu::register()->hideKeys(['ssn', 'iban']);
 ```
 
+## Editor links & short paths
+
+Click a file location to open it in your editor, and show paths relative to your project:
+
+```php
+Hitilafu::register()
+    ->setEditor('vscode') // cursor, phpstorm, idea, sublime, atom or 'myeditor://open?file=%file&line=%line'
+    ->setBasePath(__DIR__);
+```
+
 ## Custom Solutions
 
 Add custom solutions for specific error patterns:

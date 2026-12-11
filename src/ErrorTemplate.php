@@ -157,6 +157,16 @@
         opacity: 0.8;
     }
 
+    a.editor-link {
+        color: inherit;
+        text-decoration: none;
+        border-bottom: 1px dashed currentColor;
+    }
+
+    a.editor-link:hover {
+        border-bottom-style: solid;
+    }
+
     .theme-toggle {
         position: fixed;
         top: 20px;
@@ -673,7 +683,14 @@
                         <path
                             d="M2.5 3.5a.5.5 0 0 1 0-1h11a.5.5 0 0 1 0 1h-11zm0 3a.5.5 0 0 1 0-1h6a.5.5 0 0 1 0 1h-6zm0 3a.5.5 0 0 1 0-1h6a.5.5 0 0 1 0 1h-6zm0 3a.5.5 0 0 1 0-1h11a.5.5 0 0 1 0 1h-11z" />
                     </svg>
-                    <span><?php echo htmlspecialchars($this->errorData['file']); ?>:<?php echo $this->errorData['line']; ?></span>
+                    <?php $errorEditorUrl = $this->editorUrl($this->errorData['file'], (int)$this->errorData['line']); ?>
+                    <?php if ($errorEditorUrl !== null): ?>
+                    <a class="editor-link" href="<?php echo htmlspecialchars($errorEditorUrl); ?>" title="Open in editor">
+                    <?php endif; ?>
+                    <span><?php echo htmlspecialchars($this->displayPath($this->errorData['file'])); ?>:<?php echo $this->errorData['line']; ?></span>
+                    <?php if ($errorEditorUrl !== null): ?>
+                    </a>
+                    <?php endif; ?>
                 </div>
                 <?php if (!empty($this->errorData['previous'])): ?>
                 <div class="error-previous">
@@ -682,7 +699,7 @@
                         <span class="previous-label">Caused by</span>
                         <strong><?php echo htmlspecialchars($previous['type']); ?></strong>:
                         <?php echo htmlspecialchars($previous['message']); ?>
-                        <span class="previous-location"><?php echo htmlspecialchars($previous['file']); ?>:<?php echo (int)$previous['line']; ?></span>
+                        <span class="previous-location"><?php echo htmlspecialchars($this->displayPath($previous['file'])); ?>:<?php echo (int)$previous['line']; ?></span>
                     </div>
                     <?php endforeach; ?>
                 </div>
@@ -748,9 +765,17 @@
                                 <?php endif; ?>
                             </div>
                             <div class="stack-trace-location">
-                                <?php echo htmlspecialchars($frame['file']); ?>
+                                <?php $frameEditorUrl = $this->editorUrl($frame['file'], (int)$frame['line']); ?>
+                                <?php if ($frameEditorUrl !== null): ?>
+                                <a class="editor-link" href="<?php echo htmlspecialchars($frameEditorUrl); ?>"
+                                    onclick="event.stopPropagation()" title="Open in editor">
+                                <?php endif; ?>
+                                <?php echo htmlspecialchars($this->displayPath($frame['file'])); ?>
                                 <?php if ($frame['line']): ?>
                                 :<?php echo $frame['line']; ?>
+                                <?php endif; ?>
+                                <?php if ($frameEditorUrl !== null): ?>
+                                </a>
                                 <?php endif; ?>
                             </div>
                         </div>
