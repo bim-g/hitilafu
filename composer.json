@@ -25,5 +25,16 @@
         "forum" : "https://github.com/bim-g/hitilafu/wiki",
         "source" : "https://github.com/bim-g/hitilafu",
         "docs" : "https://github.com/bim-g/hitilafu/wiki"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^9.6 || ^10.5 || ^11.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Wepesi\\Hitilafu\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
     }
 }
