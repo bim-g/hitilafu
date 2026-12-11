@@ -138,6 +138,9 @@ code {
 }
 
 .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
     font-weight: 700;
     font-size: 1.2rem;
     color: var(--ink);
@@ -145,10 +148,10 @@ code {
     margin-right: auto;
 }
 
-.wordmark span {
-    text-decoration: underline wavy var(--red);
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 0.22em;
+.logo {
+    width: 1.9rem;
+    height: 1.9rem;
+    flex: none;
 }
 
 .site-nav {
