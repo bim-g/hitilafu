@@ -13,7 +13,6 @@ port="${DEMO_PORT:-8137}"
 rm -rf "$out"
 mkdir -p "$out"
 cp "$root"/docs/*.html "$root"/docs/*.css "$root"/docs/*.js "$root/docs/favicon.svg" "$out"/
-touch "$out/.nojekyll"
 
 # Render the live demo with the real library.
 php -S "127.0.0.1:$port" -t "$root/docs/demo" >/dev/null 2>&1 &
