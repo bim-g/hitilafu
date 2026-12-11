@@ -9,7 +9,7 @@ A developer-friendly error page renderer inspired by Laravel Ignition, but stand
 * Intelligent solution suggestions
 * Request and environment information
 * Responsive design
-* Syntax-highlighted code blocks
+* Source code context with the failing line highlighted
 * Plain-text report in the CLI and JSON responses for API/AJAX requests (`Accept: application/json` or `X-Requested-With: XMLHttpRequest`)
 
 ## Installation
@@ -117,7 +117,7 @@ include 'example.php'; // Contains syntax errors
 ## Error Types Handled
 
 * **Runtime Errors**: Division by zero, undefined variables, etc.
-* **Exceptions**: Uncaught exceptions
+* **Exceptions and PHP `Error`s**: Uncaught exceptions, `TypeError`, `DivisionByZeroError`, calls to undefined functions/classes
 * **Fatal Errors**: Memory exhaustion, maximum execution time
 * **Parse Errors**: In included files (NOT in the main file)
 * **Warnings & Notices**: Converted to ErrorException
@@ -132,7 +132,8 @@ The handler provides intelligent solutions for common errors:
 * Class not found
 * Memory exhausted
 * Permission denied
-* And more...
+* Syntax errors
+* Execution time exceeded
 
 ## License
 
