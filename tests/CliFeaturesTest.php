@@ -101,6 +101,14 @@ final class CliFeaturesTest extends TestCase
 
     public function testMemoryExhaustionIsRendered(): void
     {
+        [, $probe] = $this->runFixture('oom_shutdown_probe');
+        if (strpos($probe, 'SHUTDOWN_RAN') === false) {
+            self::markTestSkipped(
+                'This PHP build (' . PHP_VERSION . ') does not run shutdown functions after memory exhaustion, '
+                . 'so no handler can render the error here.'
+            );
+        }
+
         [$exitCode, $output] = $this->runFixture('memory_exhaustion');
 
         $details = 'exit code ' . $exitCode . ', PHP ' . PHP_VERSION . ', output: ' . $output;
