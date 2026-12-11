@@ -2,7 +2,7 @@
 
 namespace Wepesi\Hitilafu;
 
-use Exception;
+use Throwable;
 
 interface HitilafuContract
 {
@@ -11,6 +11,6 @@ interface HitilafuContract
     public function setAppName(string $name): HitilafuContract;
     public function addSolution(string $pattern, string $title, string $description, array $links = []): HitilafuContract;
     public function handleError(int $errno, string $errstr, ?string $errfile = null, ?int $errline = null);
-    public function handleException(Exception $exception);
+    public function handleException(Throwable $exception);
     public function handleShutdown();
 }

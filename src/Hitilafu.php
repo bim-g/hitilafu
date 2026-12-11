@@ -8,7 +8,7 @@ namespace Wepesi\Hitilafu;
  */
 
 use ErrorException;
-use Exception;
+use Throwable;
 
 class Hitilafu implements HitilafuContract
 {
@@ -111,10 +111,10 @@ class Hitilafu implements HitilafuContract
 
     /**
      * Handle uncaught exceptions
-     * @param Exception $exception
+     * @param Throwable $exception
      * @return void
      */
-    public function handleException(Exception $exception)
+    public function handleException(Throwable $exception)
     {
         $this->errorData = $this->gatherErrorData($exception);
         $this->render();
