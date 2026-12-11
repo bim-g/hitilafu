@@ -1,8 +1,9 @@
 {
     "name": "wepesi/hitilafu",
     "description": "A beautiful error page for PHP applications.",
+    "homepage": "https://github.com/bim-g/hitilafu",
     "type": "library",
-    "license": "apache-2.0",
+    "license": "Apache-2.0",
     "keywords" : ["error handling", "beautiful error page", "php errors", "debugging"],
     "autoload": {
         "psr-4": {
@@ -15,8 +16,6 @@
             "email": "ibmussafb@gmail.com"
         }
     ],
-    "minimum-stability": "dev",
-    "prefer-stable" : true,
     "require": {
         "php": ">=8.0"
     },

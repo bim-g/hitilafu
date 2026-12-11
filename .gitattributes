@@ -1,0 +1,8 @@
+# Keep development files out of the Composer dist package
+/.github export-ignore
+/assets export-ignore
+/example export-ignore
+/tests export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/phpunit.xml.dist export-ignore
