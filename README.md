@@ -72,6 +72,18 @@ Hitilafu::register()
 
 A reporter that throws never prevents the error page from being shown.
 
+## Request tracing
+
+When a request carries an `X-Trace-ID` header, as sent by tracing tools such as Zamu (`wepesi/zamu`), the error page shows the trace ID under the error location, and the JSON error includes it as `trace_id`. Give a URL with `%id` to link it to the trace:
+
+```php
+Hitilafu::register()
+    ->onError(fn (\Throwable $e) => Zamu::recordException($e))
+    ->setTraceUrl('http://localhost:8000/trace-detail.html?id=%id');
+```
+
+Only an ID made of letters, digits and `.`, `_`, `:`, `-` (up to 128 characters) is shown. The production page never shows it.
+
 ## Custom Solutions
 
 Add custom solutions for specific error patterns:

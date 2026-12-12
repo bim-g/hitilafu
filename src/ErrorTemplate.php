@@ -126,6 +126,30 @@
         flex-shrink: 0;
     }
 
+    .error-trace-id {
+        margin-top: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.85);
+        font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    }
+
+    .error-trace-id .trace-label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        opacity: 0.75;
+        font-family: inherit;
+    }
+
+    .error-trace-id a,
+    .error-trace-id code {
+        color: #ffffff;
+        font-family: inherit;
+    }
+
     .error-previous {
         margin-top: 15px;
         display: flex;
@@ -746,6 +770,17 @@
                     </a>
                     <?php endif; ?>
                 </div>
+                <?php if (!empty($this->errorData['trace_id'])): ?>
+                <?php $traceLink = $this->traceUrl($this->errorData['trace_id']); ?>
+                <div class="error-trace-id">
+                    <span class="trace-label">Trace</span>
+                    <?php if ($traceLink !== null): ?>
+                    <a href="<?php echo htmlspecialchars($traceLink); ?>" target="_blank" rel="noopener" title="Open the trace"><?php echo htmlspecialchars($this->errorData['trace_id']); ?></a>
+                    <?php else: ?>
+                    <code><?php echo htmlspecialchars($this->errorData['trace_id']); ?></code>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
                 <?php if (!empty($this->errorData['previous'])): ?>
                 <div class="error-previous">
                     <?php foreach ($this->errorData['previous'] as $previous): ?>

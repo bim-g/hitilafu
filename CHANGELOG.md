@@ -6,6 +6,9 @@ All notable changes to Hitilafu are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The error page and the JSON error show the request's trace ID, from the `X-Trace-ID` header sent by tracing tools such as Zamu, and `setTraceUrl()` links it to the trace (#53).
+
 ## [0.2.0] - 2026-12-12
 
 ### Upgrade notes
