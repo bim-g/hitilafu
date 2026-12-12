@@ -11,6 +11,7 @@ interface HitilafuContract
     public static function isRegistered(): bool;
     public function setTheme(string $theme = 'dark'): HitilafuContract;
     public function setEditor(string $editor): HitilafuContract;
+    public function setTraceUrl(string $url): HitilafuContract;
     public function setBasePath(string $path): HitilafuContract;
     public function setAppName(string $name): HitilafuContract;
     public function setDebug(bool $debug): HitilafuContract;

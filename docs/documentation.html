@@ -51,6 +51,7 @@
                 <li><a href="#status-codes">HTTP status codes</a></li>
                 <li><a href="#causes">Previous exceptions</a></li>
                 <li><a href="#logging">Logging</a></li>
+                <li><a href="#tracing">Request tracing</a></li>
                 <li><a href="#unregister">Turning it off</a></li>
             </ol>
             <p class="toc__group">Limits</p>
@@ -110,6 +111,7 @@ use Wepesi\Hitilafu\Hitilafu;
                             <tr><td><code>addSolution(…)</code></td><td>Adds a suggestion shown when an error message or file path matches a pattern.</td></tr>
                             <tr><td><code>onError(callable)</code></td><td>Calls your function with every handled error, for logging or error tracking.</td></tr>
                             <tr><td><code>setEditor(string)</code></td><td>Turns file locations into links that open your editor at the right line.</td></tr>
+                            <tr><td><code>setTraceUrl(string)</code></td><td>Links the request's trace ID (<code>X-Trace-ID</code>) to your tracing tool.</td></tr>
                             <tr><td><code>setBasePath(string)</code></td><td>Shows file paths relative to your project folder.</td></tr>
                             <tr><td><code>setAppName(string)</code></td><td>Shows your application's name in the page title.</td></tr>
                             <tr><td><code>setTheme(string)</code></td><td>Starts the page in <code>'dark'</code> (the default) or <code>'light'</code> theme.</td></tr>
@@ -265,6 +267,15 @@ use Wepesi\Hitilafu\Hitilafu;
 <pre class="code"><code>Hitilafu::register()
 <mark>    -&gt;onError(fn (Throwable $e) =&gt; $logger-&gt;error($e-&gt;getMessage(), ['exception' =&gt; $e]));</mark></code></pre>
                 <p>Any PSR-3 logger works this way. You can register several functions; if one of them throws, its failure is written to PHP's error log and the page is still shown.</p>
+            </section>
+
+            <section id="tracing" aria-labelledby="tracing-h">
+                <h2 id="tracing-h">Request tracing</h2>
+                <p>Tracing tools such as Zamu (<code>wepesi/zamu</code>) give each page a trace ID and send it with every request in an <code>X-Trace-ID</code> header. When such a request fails, the error page shows the trace ID under the error location, and the JSON error includes it as <code>"trace_id"</code>. Give a URL with <code>%id</code> to turn it into a link to the trace:</p>
+<pre class="code"><code>Hitilafu::register()
+    -&gt;onError(fn (Throwable $e) =&gt; Zamu::recordException($e))
+<mark>    -&gt;setTraceUrl('http://localhost:8000/trace-detail.html?id=%id');</mark></code></pre>
+                <p>The header comes from the client, so only an ID made of letters, digits and <code>.</code>, <code>_</code>, <code>:</code>, <code>-</code> (up to 128 characters) is shown. The production page never shows it.</p>
             </section>
 
             <section id="unregister" aria-labelledby="unregister-h">
