@@ -33,6 +33,7 @@ class Hitilafu implements HitilafuContract
         'authorization', 'cookie', 'phpsessid', 'csrf', 'xsrf', 'credit_card', 'card_number', 'cvv', 'private_key',
     ];
     private ?string $editor = null;
+    private ?string $traceUrl = null;
     private ?string $basePath = null;
     /** @var callable[] */
     private array $reporters = [];
@@ -165,6 +166,43 @@ class Hitilafu implements HitilafuContract
     {
         $this->editor = $editor;
         return $this;
+    }
+
+    /**
+     * Link the request's trace ID (X-Trace-ID header) to a tracing tool.
+     * @param string $url URL template using %id, e.g.
+     *                    'http://localhost:8000/trace-detail.html?id=%id' for Zamu
+     */
+    public function setTraceUrl(string $url): HitilafuContract
+    {
+        $this->traceUrl = $url;
+        return $this;
+    }
+
+    /**
+     * The trace ID a tracing tool such as Zamu sent with the request, in the
+     * X-Trace-ID header. The header comes from the client: only a short value
+     * of letters, digits and . _ : - is used.
+     */
+    private function traceId(): ?string
+    {
+        $id = $_SERVER['HTTP_X_TRACE_ID'] ?? null;
+        if (!is_string($id) || preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $id) !== 1) {
+            return null;
+        }
+        return $id;
+    }
+
+    /**
+     * Link to the trace in the tracing tool, or null when no URL is set.
+     */
+    /** @phpstan-ignore method.unused (called from ErrorTemplate.php) */
+    private function traceUrl(string $id): ?string
+    {
+        if ($this->traceUrl === null || $this->traceUrl === '') {
+            return null;
+        }
+        return str_replace('%id', rawurlencode($id), $this->traceUrl);
     }
 
     /**
@@ -402,7 +440,8 @@ class Hitilafu implements HitilafuContract
             'request' => $this->getRequestData(),
             'environment' => $this->getEnvironmentData(),
             'solutions' => $this->getSolutions($exception),
-            'previous' => $this->getPreviousChain($exception)
+            'previous' => $this->getPreviousChain($exception),
+            'trace_id' => $this->traceId(),
         ];
     }
 
@@ -1048,19 +1087,24 @@ HTML;
             header('Content-Type: application/json; charset=UTF-8');
         }
 
+        $error = [
+            'status' => $status,
+            'type' => $this->errorData['type'],
+            'message' => $this->errorData['message'],
+            'code' => $this->errorData['code'],
+            'file' => $this->errorData['file'],
+            'line' => $this->errorData['line'],
+            'trace' => $this->compactTrace(),
+            'solutions' => array_map(static function (array $solution) {
+                return ['title' => $solution['title'], 'description' => $solution['description']];
+            }, $this->errorData['solutions']),
+        ];
+        if (($this->errorData['trace_id'] ?? null) !== null) {
+            $error['trace_id'] = $this->errorData['trace_id'];
+        }
+
         echo json_encode([
-            'error' => [
-                'status' => $status,
-                'type' => $this->errorData['type'],
-                'message' => $this->errorData['message'],
-                'code' => $this->errorData['code'],
-                'file' => $this->errorData['file'],
-                'line' => $this->errorData['line'],
-                'trace' => $this->compactTrace(),
-                'solutions' => array_map(static function (array $solution) {
-                    return ['title' => $solution['title'], 'description' => $solution['description']];
-                }, $this->errorData['solutions']),
-            ],
+            'error' => $error,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 

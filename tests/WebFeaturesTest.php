@@ -264,6 +264,58 @@ final class WebFeaturesTest extends TestCase
         self::assertStringContainsString('<span>tests/fixtures/web/editor_links.php:', $response['body']);
     }
 
+    public function testTraceIdIsShownOnTheErrorPage(): void
+    {
+        $response = $this->request('exception', ['X-Trace-ID' => '3f9a1c0b7e2d4a56-1765497600000']);
+
+        self::assertStringContainsString('<code>3f9a1c0b7e2d4a56-1765497600000</code>', $response['body']);
+    }
+
+    public function testTraceIdLinksToTheTraceUrl(): void
+    {
+        $response = $this->request('trace_url', ['X-Trace-ID' => '3f9a1c0b7e2d4a56-1765497600000']);
+
+        self::assertStringContainsString(
+            'href="http://localhost:8000/trace-detail.html?id=3f9a1c0b7e2d4a56-1765497600000"',
+            $response['body']
+        );
+    }
+
+    public function testTraceIdIsInTheJson(): void
+    {
+        $response = $this->request('exception', ['Accept' => 'application/json', 'X-Trace-ID' => 'abc-123']);
+
+        self::assertSame('abc-123', json_decode($response['body'], true)['error']['trace_id']);
+    }
+
+    public function testNoTraceIdWithoutTheHeader(): void
+    {
+        $page = $this->request('trace_url');
+        $json = json_decode($this->request('exception', ['Accept' => 'application/json'])['body'], true);
+
+        self::assertStringNotContainsString('error-trace-id"', $page['body']);
+        self::assertArrayNotHasKey('trace_id', $json['error']);
+    }
+
+    public function testAnUnsafeTraceIdIsIgnored(): void
+    {
+        $page = $this->request('trace_url', ['X-Trace-ID' => '"><script>alert(1)</script>']);
+        $json = json_decode($this->request('exception', ['Accept' => 'application/json', 'X-Trace-ID' => 'a b'])['body'], true);
+
+        self::assertStringNotContainsString('<script>alert(1)', $page['body']);
+        self::assertStringNotContainsString('error-trace-id"', $page['body']);
+        self::assertArrayNotHasKey('trace_id', $json['error']);
+    }
+
+    public function testProductionNeverShowsTheTraceId(): void
+    {
+        $page = $this->request('production', ['X-Trace-ID' => 'abc-123']);
+        $json = $this->request('production', ['Accept' => 'application/json', 'X-Trace-ID' => 'abc-123']);
+
+        self::assertStringNotContainsString('abc-123', $page['body']);
+        self::assertSame(['error' => ['status' => 500, 'message' => 'Server Error']], json_decode($json['body'], true));
+    }
+
     public function testFailingTemplateFallsBackToPlainText(): void
     {
         $response = $this->request('template_failure');
